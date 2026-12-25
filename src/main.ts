@@ -67,7 +67,7 @@ canvas.addEventListener('pointerup', e => { if (e.button === 0) tools.release();
 canvas.addEventListener('wheel', e => { e.preventDefault(); if (ui.menuOpen) return; const g = ground(), k = Math.exp(clamp(e.deltaY, -120, 120) * 0.0016), n = clamp(rig.td * k, 28, 1700); if (g && n < rig.td) { const f = 1 - n / rig.td; rig.tx += (g.x - rig.tx) * f; rig.tz += (g.z - rig.tz) * f; } rig.td = n; }, { passive: false });
 function back() { if (tools.cancel()) return; if (ui.tab) ui.closeTab(); else if (ui.panel) ui.open(null); else return false; return true; }
 window.addEventListener('keydown', e => {
-  if ((e.target as HTMLElement).matches('input:not([type=range]):not([type=checkbox]),select')) return; const k = e.key.toLowerCase(); if (k === 'f5') { e.preventDefault(); if (ui.inGame && opt) save(opt.name, false); return; }
+  if ((e.target as HTMLElement).matches?.('input:not([type=range]):not([type=checkbox]),select')) return; const k = e.key.toLowerCase(); if (k === 'f5') { e.preventDefault(); if (ui.inGame && opt) save(opt.name, false); return; }
   if (k === 'escape') { if (ui.menuOpen) ui.resume(); else if (!tools.cancel() && !(ui.tab ? (ui.closeTab(), true) : ui.panel ? (ui.open(null), true) : false)) ui.menu(); return; } if (ui.menuOpen) return;
   if (e.ctrlKey && k === 'z') { e.preventDefault(); send({ m: 'cmd', c: { t: 'undo' }, id: seq++ }); return; } if (e.ctrlKey || e.altKey) return; if (k === ' ') { e.preventDefault(); ui.setSpeed(ui.speed ? 0 : 1); } if (k === '1') ui.setSpeed(1); if (k === '2') ui.setSpeed(2); if (k === '3') ui.setSpeed(4); if (k === 'c') ui.toggleCurve(); if (k === 'v') ui.toggleHi(); if (k === 'enter' && ui.tool.k === 'linie') { e.preventDefault(); tools.finish(); } keys.add(k);
 });
