@@ -142,18 +142,29 @@ export class City {
     for (const b of this.buildings.values()) if (b.edge === old) { if (this.j && !this.j.bEdge.has(b.id)) this.j.bEdge.set(b.id, [b.edge, b.s]); [b.edge, b.s] = pick(b.x, b.z); }
     for (const li of this.lines.values()) for (const s of li.stops) if (s.edge === old) [s.edge, s.s] = pick(s.x, s.z);
   }
-  roadCost(a: P, c: P, b: P, type: RoadType) {
-    const k = sampleCurve(this.terrain, a, c, b, type); let wet = 0;
-    for (let i = 0; i < k.n; i++) if (this.terrain.height(k.x[i], k.z[i]) < 0.25) wet++;
-    return Math.round(k.len * ROADS[type].cost * (1 + (2.2 * wet) / k.n));
+  planRoad(a: P, c: P, b: P, type: RoadType) {
+    const cv = sampleCurve(this.terrain, a, c, b, type), step = cv.len / (cv.n - 1);
+    const span = cv.spans.reduce((m, s) => m + (s.end - s.start) * step, 0);
+    const cost = Math.round((cv.len + 2.2 * span) * ROADS[type].cost);
+    let error = cv.error;
+    if (dist(a.x, a.z, b.x, b.z) < 14) error = 'Zu kurz';
+    else if (cv.len > 900) error = 'Zu lang. Bau in Abschnitten.';
+    for (let i = 1; !error && i < cv.n; i++) {
+      if (Math.abs(cv.y[i] - cv.y[i - 1]) > step * (cv.bridge ? 0.24 : 0.55)) error = 'Zu steil';
+    }
+    for (const id of this.nearBuildings(cv, ROADS[type].w / 2)) {
+      const d = SVC[this.buildings.get(id)!.k];
+      if (d) error = d.name + ' steht im Weg';
+    }
+    return {cv, cost, error, span};
   }
+  roadCost(a: P, c: P, b: P, type: RoadType) { return this.planRoad(a,c,b,type).cost; }
   private buildRoad(p0: P, ctrl: P, p1: P, type: RoadType): Result {
     if (!this.unlocked(ROADS[type].level)) return { ok: false, msg: 'Noch nicht freigeschaltet' };
     const lim = HALF - 14; for (const p of [p0, p1, ctrl]) { p.x = clamp(p.x, -lim, lim); p.z = clamp(p.z, -lim, lim); }
-    const L = dist(p0.x, p0.z, p1.x, p1.z); if (L < 14) return { ok: false, msg: 'Zu kurz' }; if (L > 900) return { ok: false, msg: 'Zu lang. Bau in Abschnitten.' };
-    const cv = sampleCurve(this.terrain, p0, ctrl, p1, type), hw = ROADS[type].w / 2;
-    for (let i = 1; i < cv.n; i++) if (Math.abs(cv.y[i] - cv.y[i - 1]) / (cv.len / (cv.n - 1)) > 0.55) return { ok: false, msg: 'Zu steil' };
-    const cost = this.roadCost(p0, ctrl, p1, type); if (!this.can(cost)) return { ok: false, msg: 'Dafür fehlt Geld' };
+    const {cv, cost, error} = this.planRoad(p0, ctrl, p1, type), hw = ROADS[type].w / 2;
+    if (error) return { ok:false, msg:error };
+    if (!this.can(cost)) return { ok: false, msg: 'Dafür fehlt Geld' };
     const crash: number[] = [];
     for (const id of this.nearBuildings(cv, hw)) { const b = this.buildings.get(id)!; if (SVC[b.k]) return { ok: false, msg: SVC[b.k].name + ' steht im Weg' }; crash.push(id); }
     const snap = (p: P): RNode => { const n = this.nearestNode(p.x, p.z, 14); if (n) return n; const e = this.nearestEdge(p.x, p.z, 11); return e ? this.split(e.e.id, e.t) : this.addNode(p.x, p.z); };
@@ -180,6 +191,15 @@ export class City {
       made.push(this.addEdge(u.n, v.n, k.x, k.z, type).id);
     }
     if (!made.length) return { ok: false, msg: 'Hier liegt schon eine Straße' };
+    // Auch nach Einrasten und Teilen müssen die Teilstücke baubar bleiben.
+    for (const id of this.j!.eAdd) {
+      const part = this.curves.get(id)!;
+      if (part.error) return {ok:false, msg:'Keine Kreuzung auf der Brücke oder ihrer Rampe'};
+      for (const bid of this.nearBuildings(part, ROADS[this.edges.get(id)!.type].w / 2)) {
+        const d = SVC[this.buildings.get(bid)!.k];
+        if (d) return {ok:false, msg:d.name + ' steht im Weg'};
+      }
+    }
     this.topology();
     for (const id of made) this.clearLots(id);
     const near = new Set<number>(); for (const id of made) { near.add(id); const e = this.edges.get(id)!; for (const n of [e.a, e.b]) for (const q of this.adj.get(n)!) near.add(q); }
@@ -202,6 +222,7 @@ export class City {
     const cnt = Math.floor((cv.len - r0 - r1) / 16); if (cnt < 1) return; const pad = (cv.len - r0 - r1 - cnt * 16) / 2;
     for (let i = 0; i < cnt; i++) for (const side of [1, -1]) {
       const s = r0 + pad + 8 + i * 16, p = curveAt(cv, s), nx = -p.dz * side, nz = p.dx * side;
+      if (cv.bridge && p.y - this.terrain.height(p.x,p.z) > 1.25) continue;
       const l: Lot = { id: 0, edge, s, side, x: p.x + nx * off, z: p.z + nz * off, rot: Math.atan2(-nx, -nz), w: 16, d: 24, zone: null, hi: false, b: 0 };
       if (this.fits(l, edge)) { l.id = this.nextId++; this.putLot(l); }
     }
@@ -227,6 +248,7 @@ export class City {
     const d = SVC[key], q = this.nearestEdge(x, z, 60, e => e.type !== 'schnell'); if (!q) return 'Zu weit von einer Straße entfernt';
     const cv = this.curves.get(q.e.id)!, p = curveAt(cv, q.s), side = (x - p.x) * -p.dz + (z - p.z) * p.dx >= 0 ? 1 : -1, off = ROADS[q.e.type].w / 2 + 0.8 + d.d / 2, nx = -p.dz * side, nz = p.dx * side;
     const r: Rect = { x: p.x + nx * off, z: p.z + nz * off, rot: Math.atan2(-nx, -nz), w: d.w, d: d.d };
+    if (cv.bridge && p.y - this.terrain.height(p.x,p.z) > 1.25) return 'Kein Zugang von der Brücke';
     if (!this.groundOk(r, 10)) return d.shore ? 'Zu nass oder zu steil. Such eine Stelle knapp am Ufer.' : 'Boden zu nass oder zu steil';
     if (d.shore && !this.terrain.shore(r.x, r.z, 40 + d.d)) return 'Muss am Ufer stehen';
     if (this.roadIn(r, q.e.id)) return 'Eine Straße ist im Weg';
@@ -271,9 +293,15 @@ export class City {
     if (this.nodes.get(e.a)!.outside || this.nodes.get(e.b)!.outside) return { ok: false, msg: 'Die Verbindung zum Festland bleibt Schnellstraße' };
     const cost = Math.round(this.curves.get(id)!.len * Math.max(4, ROADS[type].cost - ROADS[e.type].cost * 0.5)); if (!this.can(cost)) return { ok: false, msg: 'Dafür fehlt Geld' };
     const wide = ROADS[type].w > ROADS[e.type].w, cv = sampleCurve(this.terrain, this.nodes.get(e.a)!, { x: e.cx, z: e.cz }, this.nodes.get(e.b)!, type);
+    if (cv.error) return {ok:false, msg:cv.error};
     if (wide) for (const b of this.nearBuildings(cv, ROADS[type].w / 2)) if (SVC[this.buildings.get(b)!.k]) return { ok: false, msg: SVC[this.buildings.get(b)!.k].name + ' steht im Weg' };
     const zones = [...this.lots.values()].filter(l => l.edge === id && l.zone).map(l => ({ x: l.x, z: l.z, zone: l.zone, hi: l.hi }));
-    this.delEdge(id); const n = this.addEdge(e.a, e.b, e.cx, e.cz, type); this.reattach(id, [n.id]); this.topology(); this.clearLots(n.id); this.fillLots(n.id);
+    this.delEdge(id); const n = this.addEdge(e.a, e.b, e.cx, e.cz, type); this.reattach(id, [n.id]);
+    if (!ROADS[type].lots) for (const l of [...this.lots.values()]) if (l.edge === n.id) {
+      if (l.b) this.delBuilding(l.b);
+      this.delLot(l.id);
+    }
+    this.topology(); this.clearLots(n.id); this.fillLots(n.id);
     for (const l of this.lots.values()) if (l.edge === n.id && !l.zone) { const q = zones.find(o => dist(o.x, o.z, l.x, l.z) < 13); if (q) { l.zone = q.zone; l.hi = q.hi; } }
     this.spend(cost); return { ok: true, cost };
   }
@@ -288,7 +316,7 @@ export class City {
       const r = c.t === 'road' ? this.buildRoad({ ...c.a }, { ...c.c }, { ...c.b }, c.type) : c.t === 'zone' ? this.paint(c) : c.t === 'place' ? this.place(c.key, c.x, c.z) : c.t === 'raze' ? this.raze(c.what, c.id) : this.upgrade(c.edge, c.type);
       const j = this.j; this.j = null;
       if (r.ok && !join) { this.undoStack.push(j); if (this.undoStack.length > 30) this.undoStack.shift(); }
-      if (!r.ok && (j.eAdd.size || j.eDel.size)) this.revert(j);
+      if (!r.ok && !join && (j.eAdd.size || j.eDel.size || j.nAdd.size || j.bDel.size)) this.revert(j);
       return r;
     }
     switch (c.t) {

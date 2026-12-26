@@ -2,3 +2,13 @@ node_modules
 dist
 release
 *.log
+
+CityBuilder/Library/
+CityBuilder/Temp/
+CityBuilder/Logs/
+CityBuilder/UserSettings/
+CityBuilder/Builds/
+CityBuilder/obj/
+CityBuilder/*.csproj
+CityBuilder/*.sln*
+.qa/

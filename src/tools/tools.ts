@@ -3,7 +3,7 @@ import { ROADS, type RoadType } from '../data/roads';
 import { DISTRICTS, SVC, ZONES, type District, type Zone } from '../data/buildings';
 import type { Cmd, LineKind, Stop } from '../sim/city';
 import type { CityView } from '../render/cityview';
-import { curveAt, dist, type P } from '../sim/geom';
+import { curveAt, dist, WET, type P } from '../sim/geom';
 
 export type Tool = { k: 'zeiger' } | { k: 'strasse'; type: RoadType; curve: boolean } | { k: 'ausbau'; type: RoadType } | { k: 'kreuzung' } | { k: 'zone'; zone: Zone | null; hi: boolean; r: number } | { k: 'bau'; key: string } | { k: 'viertel'; d: District | null } | { k: 'linie'; kind: LineKind } | { k: 'abriss' };
 export interface ToolHost { cmd(c: Cmd): void; tip(t: string | null, bad?: boolean): void; pick(): number; inspect(id: number): void; sandbox(): boolean; money(): number }
@@ -27,7 +27,9 @@ export class Tools {
   press() {
     const p = this.p, t = this.tool, m = this.v.mirror; if (t.k === 'zeiger') { this.h.inspect(this.h.pick()); return; } if (!p) return; this.dirty = true;
     if (t.k === 'zone' || t.k === 'viertel') { this.stroke = Date.now(); this.down = true; this.brush(p); return; }
-    if (t.k === 'strasse') { const q = this.snap(p), s = { x: q.x, z: q.z }; if (!this.a) { this.a = s; return; } if (t.curve && !this.c) { this.c = { ...p }; return; } const c = this.c ?? { x: (this.a.x + s.x) / 2, z: (this.a.z + s.z) / 2 }; this.h.cmd({ t: 'road', a: this.a, c, b: s, type: t.type }); this.a = q.on ? null : s; this.c = null; return; }
+    if (t.k === 'strasse') { const q = this.snap(p), s = { x: q.x, z: q.z }; if (!this.a) { if (!ROADS[t.type].dike && m.terrain.height(s.x,s.z)<WET) return this.h.tip('Startpunkt an Land wählen',true); this.a = s; return; } if (t.curve && !this.c) { this.c = { ...p }; return; } const c = this.c ?? { x: (this.a.x + s.x) / 2, z: (this.a.z + s.z) / 2 }; const plan = m.planRoad(this.a,c,s,t.type);
+      if (plan.error || (!this.h.sandbox() && plan.cost > this.h.money())) return this.h.tip(plan.error ?? 'Dafür fehlt Geld',true);
+      this.h.cmd({ t: 'road', a: this.a, c, b: s, type: t.type }); this.a = q.on ? null : s; this.c = null; return; }
     if (t.k === 'bau') { this.h.cmd({ t: 'place', key: t.key, x: p.x, z: p.z }); return; }
     if (t.k === 'ausbau') { const e = m.nearestEdge(p.x, p.z, 14); if (e) this.h.cmd({ t: 'upgrade', edge: e.e.id, type: t.type }); return; }
     if (t.k === 'kreuzung') { const n = m.nearestNode(p.x, p.z, 22); if (n) this.h.cmd({ t: 'ctrl', node: n.id }); return; }
@@ -41,7 +43,10 @@ export class Tools {
   refresh() { this.dirty = true; }
   draw() {
     if (!this.dirty) return; this.dirty = false; const t = this.tool, v = this.v, p = this.p; if (t.k === 'zeiger') return; v.clearGhost(); if (!p) return this.h.tip(null); const m = v.mirror, poor = (c: number) => !this.h.sandbox() && c > this.h.money();
-    if (t.k === 'strasse') { const q = this.snap(p); v.ghostDot(q.x, q.z, ROADS[t.type].w / 2 + 2, q.on ? '#f7d774' : '#7fe0c8'); if (!this.a) return this.h.tip('Startpunkt wählen'); const curve = t.curve && !this.c ? { x: (this.a.x + q.x) / 2, z: (this.a.z + q.z) / 2 } : this.c ?? { x: (this.a.x + q.x) / 2, z: (this.a.z + q.z) / 2 }, L = dist(this.a.x, this.a.z, q.x, q.z); if (L < 3) return; const cost = m.roadCost(this.a, curve, q, t.type), bad = L < 14 || L > 900 || poor(cost); v.ghostRoad(this.a, curve, q, t.type, !bad); this.h.tip(L < 14 ? 'Zu kurz' : L > 900 ? 'Zu lang' : `${Math.round(L)} m, ${eur(cost)}${t.curve && !this.c ? ', Bogen setzen' : ''}`, bad); return; }
+    if (t.k === 'strasse') { const q = this.snap(p); v.ghostDot(q.x, q.z, ROADS[t.type].w / 2 + 2, q.on ? '#f7d774' : '#7fe0c8'); if (!this.a) return this.h.tip('Startpunkt wählen'); const curve = t.curve && !this.c ? { x: (this.a.x + q.x) / 2, z: (this.a.z + q.z) / 2 } : this.c ?? { x: (this.a.x + q.x) / 2, z: (this.a.z + q.z) / 2 }, L = dist(this.a.x, this.a.z, q.x, q.z); if (L < 3) return; const {cost,cv,span,error} = m.planRoad(this.a, curve, q, t.type);
+      const bad = !!error || poor(cost), bend = t.curve && !this.c;
+      v.ghostRoad(this.a, curve, q, t.type, !bad,cv);
+      this.h.tip(bend ? 'Bogen setzen' : error ?? [Math.round(cv.len)+' m', span ? 'Brücke '+Math.round(span)+' m' : '', eur(cost), poor(cost) ? 'Zu wenig Geld' : ''].filter(Boolean).join(' · '), !bend && bad); return; }
     if (t.k === 'zone') { v.ghostBrush(p.x, p.z, t.r + 6, t.zone ? ZONES[t.zone].color : '#f3ecdc'); return this.h.tip(t.zone ? `${ZONES[t.zone].name}: ziehen zum Malen` : 'Ziehen zum Löschen'); }
     if (t.k === 'viertel') { v.ghostBrush(p.x, p.z, 60, t.d ? DISTRICTS[t.d].color : '#f3ecdc'); return this.h.tip(t.d ? `${DISTRICTS[t.d].name}: ziehen zum Malen` : 'Ziehen zum Löschen'); }
     if (t.k === 'bau') { const s = m.spot(t.key, p.x, p.z), d = SVC[t.key]; if (typeof s === 'string') { v.ghostDot(p.x, p.z, d.w / 2, '#ff6a4a'); return this.h.tip(s, true); } const bad = poor(d.cost); v.ghostBuilding(t.key, s.r, !bad, d.range ?? d.drain ?? 0); return this.h.tip(`${d.name}, ${eur(d.cost)}`, bad); }

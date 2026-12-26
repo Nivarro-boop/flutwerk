@@ -38,6 +38,12 @@ export class Terrain {
     for (let x = -640; x <= 640; x += 32) {
       let bad = 0;
       for (let z = -1010; z < -560; z += 24) { const h = this.height(x, z); if (h < 1) bad += 60; bad += Math.abs(h - this.height(x, z + 24)) + h * 0.12; }
+      // Der Anschluss braucht auch ein bebaubares Hinterland auf beiden Seiten.
+      for (let z = -756; z <= -460; z += 16) for (let dx = -112; dx <= 304; dx += 16) {
+        const h = this.height(x + dx, z);
+        if (h < 1.4) bad += 12;
+        bad += Math.abs(h - this.height(x + dx, z + 8)) * 0.19 + h * 0.006;
+      }
       bad += Math.abs(x) * 0.02; if (bad < best) { best = bad; this.entryX = x; }
     }
   }
