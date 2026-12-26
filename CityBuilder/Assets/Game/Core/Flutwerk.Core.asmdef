@@ -1,0 +1,5 @@
+{
+  "name": "Flutwerk.Core",
+  "rootNamespace": "Flutwerk",
+  "noEngineReferences": true
+}
