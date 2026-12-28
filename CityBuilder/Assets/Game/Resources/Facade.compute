@@ -1,0 +1,46 @@
+#pragma kernel Build
+// One 4k atlas shared by instanced buildings, props and infrastructure.
+RWTexture2D<float4> Albedo;
+RWTexture2D<float4> Mask;
+RWTexture2D<float4> Emission;
+StructuredBuffer<float4> Palette;
+float noise(float2 p){float3 p3=frac(float3(p.xyx)*.1031);p3+=dot(p3,p3.yzx+33.33);return frac((p3.x+p3.y)*p3.z);}
+[numthreads(8,8,1)]
+void Build(uint3 id : SV_DispatchThreadID)
+{
+    uint2 p=id.xy;
+    uint tile=(p.y/512)*8+p.x/512;
+    float3 c,lamp=0;
+    float smoothness=.28,metal=.01,ao=1;
+    if(tile<8){
+        float4 paint=Palette[(p.y/16)*256+p.x/16];
+        c=paint.rgb;lamp=paint.a*c;
+    }else{
+        float4 paint=Palette[8192+tile-8];c=paint.rgb;
+        float2 uv=(p%512+.5)/512.;
+        float style=paint.a;
+        float2 repeat=style==1?float2(13,40):style==3?float2(11,33):float2(20,36);
+        float2 cell=floor(uv*repeat),f=frac(uv*repeat);
+        float seed=noise(cell+tile*19.1);
+        float2 edge=min(f,1-f);
+        float2 inset=style==1?float2(.21,.22):style==3?float2(.048,.11):float2(.034,.074);
+        bool glass=all(edge>inset);
+        if(glass){
+            float3 sky=lerp(float3(.022,.048,.066),float3(.15,.23,.26),f.y)*(.62+.52*seed);
+            if(style>=4)sky=lerp(sky,c*.58,.44);
+            c=sky;smoothness=.89;metal=.28;
+            if(style==3||seed>.64)lamp=lerp(float3(1,.51,.19),float3(1,.84,.59),seed)*(.45+.5*seed);
+            if(f.y>.94-seed*.29){c*=1.24;lamp*=.48;}
+            if(abs(f.x-.5)<.013 && style!=4){c*=.4;lamp=0;}
+            ao=.86;
+        }else{
+            if(style==1 && f.y<.09)c*=.74;
+            if(style>=4)c=c*.42+.04;
+            if(all(edge>inset-.034))c*=.42;
+            if(f.y<.09)ao=.76;
+        }
+    }
+    Albedo[p]=float4(saturate(c*(.96+.08*noise(p))),1);
+    Mask[p]=float4(metal,ao,1,smoothness);
+    Emission[p]=float4(lamp,1);
+}

@@ -1,0 +1,21 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
+    <ui:VisualElement name="layout" picking-mode="Ignore">
+        <ui:VisualElement name="hud" class="fill" picking-mode="Ignore">
+            <ui:VisualElement name="markers" class="fill" picking-mode="Ignore"/>
+            <ui:VisualElement name="topleft" picking-mode="Ignore"/>
+            <ui:VisualElement name="topright" picking-mode="Ignore"/>
+            <ui:VisualElement name="left" class="panel"/>
+            <ui:VisualElement name="right" class="panel"/>
+            <ui:VisualElement name="advisor" picking-mode="Ignore"/>
+            <ui:VisualElement name="toasts" picking-mode="Ignore"/>
+            <ui:VisualElement name="bottom" picking-mode="Ignore">
+                <ui:VisualElement name="tray" picking-mode="Ignore"/>
+                <ui:VisualElement name="toolbar"/>
+                <ui:VisualElement name="status"/>
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:VisualElement name="home" class="fill"/>
+        <ui:VisualElement name="modal" class="fill"/>
+        <ui:VisualElement name="tip" picking-mode="Ignore"/>
+    </ui:VisualElement>
+</ui:UXML>

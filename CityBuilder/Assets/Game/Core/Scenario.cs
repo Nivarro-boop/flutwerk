@@ -64,7 +64,7 @@ namespace Flutwerk
             for(int i=0;i<6;i++)Hour(false);
             for(int i=0;i<People.Count;i+=7){var a=People[i];if(a.Work!=0)Commute(a,Plot(a.Home),Plot(a.Work));if(i%91==0)Move(1.7f);}
             if(Homes.Count>0 && Shops.Count>0)CreateLine(Homes[0].Id,Shops[Shops.Count-1].Id);
-            Sandbox=free;Money=180000;Status="";Refresh();
+            Sandbox=free;Money=180000;Status="";Announcements.Clear();Refresh();EstimateBudget();
         }
     }
 }

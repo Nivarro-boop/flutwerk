@@ -1,0 +1,18 @@
+{
+  "name": "Flutwerk.Runtime",
+  "rootNamespace": "Flutwerk",
+  "references": [
+    "Flutwerk.Core",
+    "Unity.InputSystem",
+    "Unity.RenderPipelines.Core.Runtime",
+    "Unity.RenderPipelines.HighDefinition.Runtime",
+    "Unity.Entities",
+    "Unity.Burst",
+    "Unity.Collections",
+    "Unity.Mathematics",
+    "Unity.Transforms",
+    "Unity.Entities.Graphics",
+    "Unity.Addressables",
+    "Unity.ResourceManager"
+  ]
+}

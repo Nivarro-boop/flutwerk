@@ -20,61 +20,101 @@ namespace Flutwerk
         public List<Hop> Path;
         public Hop Leg=>Path[Index];
     }
-    public sealed class BusLine
-    {
-        public int Id,Start,End,Interval=2,Fare=2,Passengers;
-    }
     public sealed partial class Town
     {
         public List<Resident> People=new List<Resident>();
         public List<Vehicle> Cars=new List<Vehicle>();
-        public List<BusLine> Lines=new List<BusLine>();
         public int Arrivals,Commuters,LastRiders;
         public float TrafficClock,Delay;
         public double Fares;
         int tripId;
-        public bool CreateLine(int a,int b){
-            var x=Plot(a);var y=Plot(b);
-            if(a==b || x==null||y==null||!CanPay(1250)||Graph.Route(Link(x.StreetId),x.S,Link(y.StreetId),y.S)==null ||
-                Graph.Route(Link(y.StreetId),y.S,Link(x.StreetId),x.S)==null){Status="Zwei erreichbare Haltestellen wählen";return false;}
-            Lines.Add(new BusLine{Id=Next++,Start=a,End=b});Pay(1250);Version++;return true;
+        // Aus einer Änderung des Straßennetzes darf kein kompletter Verkehrsreset werden.
+        // Bestehende Fahrten bleiben ab ihrer aktuellen Position erhalten.
+        void RemapTraffic()
+        {
+            if(Cars.Count==0)return;
+            var streets=Roads.ToDictionary(r=>r.Id);
+            for(int i=Cars.Count-1;i>=0;i--){
+                var c=Cars[i];var target=Plot(c.Target);var current=c.Leg.Link;
+                if(target==null||!streets.TryGetValue(current.Id,out var r)||!streets.TryGetValue(target.StreetId,out var end)){
+                    Cars.RemoveAt(i);continue;
+                }
+                List<Hop> next;
+                if(c.Line==0)next=Graph.Route(r,c.S,end,target.S,c.Kind==6);
+                else{
+                    // Teilstrecken erhalten, sonst würden noch ausstehende Halte übersprungen.
+                    next=new List<Hop>();
+                    for(int j=c.Index;j<c.Path.Count;j++){
+                        var leg=c.Path[j];
+                        if(!streets.TryGetValue(leg.Link.Id,out var link)||link.Type==Street.Radweg||
+                           (link.Type==Street.Einbahn&&leg.Direction<0)||c.Kind==3&&link.Type!=Street.Allee&&link.Type!=Street.Boulevard){
+                            next.Clear();break;
+                        }
+                        var node=leg.End==null?null:Graph.Marks[link.Id].Find(m=>Abs(m.s-leg.To)<.1f).node;
+                        Graph.AppendSegment(next,link,j==c.Index?c.S:leg.From,leg.To,node);
+                    }
+                }
+                if(next==null||next.Count==0){Cars.RemoveAt(i);continue;}
+                c.Path=next;c.Index=0;c.S=c.Leg.From;c.Lane=LaneFor(c);Position(c);
+            }
         }
-        public bool Send(Lot from,Lot to,int kind,int owner=0,int line=0){
-            if(Cars.Count>=1800 || from==null||to==null||from==to)return false;
-            var path=Graph.Route(Link(from.StreetId),from.S,Link(to.StreetId),to.S,kind==6);
-            if(path==null||path.Count==0)return false;
-            var car=new Vehicle{Id=++tripId,Kind=kind,Owner=owner,Target=to.Id,Line=line,Path=path,S=path[0].From};
-            car.Lane=(kind==0&&path[0].Link.Half>=10)?car.Id%2:0;
-            Position(car);Cars.Add(car);return true;
-        }
-        void Commute(Resident a,Lot from,Lot to){
-            if(from==null || to==null)return;
-            foreach(var l in Lines){
-                var x=Plot(l.Start);var y=Plot(l.End);
-                if(x==null || y==null)continue;
-                if(((x.P-from.P).Length<140 && (y.P-to.P).Length<140 || (y.P-from.P).Length<140 && (x.P-to.P).Length<140)
-                    && a.Id%10<Clamp(9-l.Fare,1,9)&& l.Passengers<80*Max(1,6/l.Interval)){
-                    l.Passengers++;Fares+=l.Fare;return;
+        static int LaneFor(Vehicle car)=>car.Kind==0&&car.Leg.Link.Half>=10?car.Id%2:0;
+        bool Launch(List<Hop> path,int dest,int kind,int owner,int line)
+        {
+            if(path==null||path.Count==0||Cars.Count>=1800)return false;
+            var car=new Vehicle{Id=++tripId,Kind=kind,Owner=owner,Target=dest,Line=line,Path=path,S=path[0].From};
+            car.Lane=LaneFor(car);
+            if(kind!=6){
+                foreach(var other in Cars){
+                    if(other.Kind==6||other.Leg.Link!=car.Leg.Link||other.Lane!=car.Lane||other.Leg.Direction!=car.Leg.Direction)continue;
+                    if(Abs(other.S-car.S)<Gap(other,car))return false;
                 }
             }
-            float distance=(from.P-to.P).Length;a.Trip=distance;
-            Send(from,to,distance<210 && a.Id%4!=0?6:0,a.Id);
+            Position(car);Cars.Add(car);return true;
         }
-        void Dispatch(){
+        public bool Send(Lot from,Lot to,int kind,int owner=0,int line=0)
+        {
+            if(Cars.Count>=1800||from==null||to==null||from==to)return false;
+            var path=Graph.Route(Link(from.StreetId),from.S,Link(to.StreetId),to.S,kind==6,kind==3);
+            return Launch(path,to.Id,kind,owner,line);
+        }
+        void Commute(Resident a,Lot from,Lot to)
+        {
+            if(from==null||to==null)return;
+            a.Trip=(from.P-to.P).Length;
+            foreach(var l in Lines){
+                if(!l.Active||l.Passengers>=(int)(l.Capacity*Fund(Department.Transport)))continue;
+                int fare=Active(Policy.FreeTransit)?0:l.Fare;
+                if(a.Id%10>=Clamp(10-fare-l.Interval+1,1,10))continue;
+                int first=-1,last=-1;float d1=140*140,d2=d1;
+                foreach(int id in l.Stops){
+                    var stop=Plot(id);float x=(stop.P-from.P).Squared,y=(stop.P-to.P).Squared;
+                    if(x<d1){first=id;d1=x;}if(y<d2){last=id;d2=y;}
+                }
+                if(first<0||last<0||first==last)continue;
+                l.Passengers++;Fares+=fare;return;
+            }
+            Send(from,to,a.Trip<210&&a.Id%4!=0?6:0,a.Id);
+        }
+        void Dispatch()
+        {
             int hour=Hours%24;
             foreach(var l in Lines){
-                if(hour==0){LastRiders+=l.Passengers;l.Passengers=0;}
-                if(hour%l.Interval!=0)continue;
-                var x=Plot(l.Start);var y=Plot(l.End);
-                Send(x,y,2,0,l.Id);Send(y,x,2,0,l.Id);
+                if(!l.Active||l.Mode==TransitMode.Ferry||hour%l.Interval!=0)continue;
+                int have=Cars.Count(c=>c.Line==l.Id);
+                int kind=l.Mode==TransitMode.Tram?3:2;
+                for(int d=0;d<2&&have<l.Fleet;d++){
+                    bool forward=(Hours/l.Interval+d)%2==0;
+                    if(Launch(new List<Hop>(forward?l.Outbound:l.Inbound),forward?l.End:l.Start,kind,0,l.Id))have++;
+                }
             }
             foreach(var a in People){
                 int workHour=6+a.Id%4;
-                if(a.Work==0 || (hour!=workHour && hour!=workHour+9))continue;
+                if(a.Work==0||(hour!=workHour&&hour!=workHour+9))continue;
                 var x=Plot(a.Home);var y=Plot(a.Work);
                 if(hour==workHour)Commute(a,x,y);else Commute(a,y,x);
             }
-            if(hour>=10 && hour<=21 && Shops.Count>0 && Homes.Count>0){
+            if(hour>=10&&hour<=21&&Shops.Count>0&&Homes.Count>0){
                 int n=Min(45,1+People.Count/90);
                 for(int i=0;i<n;i++){
                     var x=Homes[(i*71+Hours)%Homes.Count];var y=Shops[(i*13+Hours)%Shops.Count];
@@ -87,41 +127,62 @@ namespace Flutwerk
             var p=road.At(c.S,out c.Y,out var forward);
             c.Direction=forward*leg.Direction;
             float offset=c.Kind==6?road.Half-.78f:road.Type==Street.Einbahn?0:road.Half>=10?1.95f+3.45f*c.Lane:road.Half*.34f;
-            c.P=p+c.Direction.Left*offset;
+            c.P=p-c.Direction.Left*offset; // Rechtsverkehr
         }
-        readonly Dictionary<(int road,int lane,int dir,int block),float> laneHeads=new Dictionary<(int,int,int,int),float>();
+        // Der Vordermann wird anhand der echten Position ermittelt, auch innerhalb desselben 8-m-Bereichs.
+        readonly List<Vehicle> orderedCars=new List<Vehicle>();
+        readonly Dictionary<int,float> headway=new Dictionary<int,float>();
+        static float BodyLength(int kind)=>kind==3?21.2f:kind==2?10.56f:kind==1||kind==4?8.1f:4.24f;
+        static float Gap(Vehicle a,Vehicle b)=>(BodyLength(a.Kind)+BodyLength(b.Kind))*.5f+1.15f;
+        static int Order(Vehicle a,Vehicle b)
+        {
+            int cmp=a.Leg.Link.Id.CompareTo(b.Leg.Link.Id);
+            if(cmp==0)cmp=a.Lane.CompareTo(b.Lane);
+            if(cmp==0)cmp=a.Leg.Direction.CompareTo(b.Leg.Direction);
+            if(cmp==0)cmp=a.Leg.Direction*a.S.CompareTo(b.S);
+            return cmp==0?a.Id.CompareTo(b.Id):cmp;
+        }
+        void MeasureGaps()
+        {
+            headway.Clear();orderedCars.Clear();
+            foreach(var car in Cars)if(car.Kind!=6)orderedCars.Add(car);
+            orderedCars.Sort(Order);
+            for(int i=1;i<orderedCars.Count;i++){
+                var a=orderedCars[i-1];var b=orderedCars[i];
+                if(a.Lane==b.Lane&&a.Leg.Link==b.Leg.Link&&a.Leg.Direction==b.Leg.Direction)
+                    headway[a.Id]=Max(0,Abs(a.S-b.S)-Gap(a,b));
+            }
+        }
         public void Move(float seconds){
             while(seconds>0){
                 float dt=Min(seconds,.1f);seconds-=dt;TrafficClock+=dt;
-                laneHeads.Clear();
-                foreach(var c in Cars){
-                    if(c.Kind==6)continue;
-                    var leg=c.Leg;int dir=leg.Direction;
-                    var key=(leg.Link.Id,c.Lane,dir,(int)(c.S/8));
-                    if(!laneHeads.TryGetValue(key,out var old)||old>c.S*dir)laneHeads[key]=c.S*dir;
-                }
-                int queued=0;
+                MeasureGaps();
+                int queued=0,motorized=0;
                 for(int i=Cars.Count-1;i>=0;i--){
                     var c=Cars[i];var leg=c.Leg;var r=leg.Link;int dir=leg.Direction;
                     float left=Abs(leg.To-c.S);
                     float limit=c.Kind==6?1.52f:r.Speed*Max(.4f,r.Condition)*(Weather==3?.6f:Weather==2?.8f:Weather==4?.64f:1);
                     if(c.Kind==4)limit*=1.24f;
                     if(c.Kind==1||c.Kind==2)limit*=.83f;
+                    float gap=float.PositiveInfinity;
                     if(c.Kind!=6){
-                        for(int b=1;b<=3;b++){
-                            if(!laneHeads.TryGetValue((r.Id,c.Lane,dir,(int)(c.S/8)+b*dir),out var next))continue;
-                            float gap=next-c.S*dir-(c.Kind==2?10:5.5f);
-                            limit=Min(limit,Max(0,gap*.78f));break;
+                        motorized++;
+                        if(headway.TryGetValue(c.Id,out float ahead)){
+                            gap=ahead;limit=Min(limit,ahead*.87f);
                         }
-                        if(c.Kind!=4 && leg.End!=null && leg.End.Exits.Count>=3 && left<28){
+                        if(c.Kind!=4&&leg.End!=null&&leg.End.Arms>=3&&left<32){
                             var tangent=r.Tangent(Clamp((int)(c.S/r.Step),0,r.Last));
-                            bool phase=(int)(TrafficClock/9)%2==0;
-                            if(phase!=(Abs(tangent.X)>Abs(tangent.Z)) && left>r.Half)limit=Min(limit,Max(0,(left-r.Half-2)*.92f));
+                            var node=leg.End;
+                            if(node.Rule==JunctionRule.Roundabout)limit=Min(limit,5.55f);
+                            else if(!node.Green(tangent,TrafficClock)&&left>node.Radius){
+                                gap=Min(gap,Max(0,left-node.Radius-2));limit=Min(limit,gap*1.35f);
+                            }else if(!node.Signals&&r.Half<node.Radius)limit=Min(limit,4.2f);
                         }
                     }
-                    if(c.Y<Sea+.06f)limit=0;
+                    if(r.Type!=Street.Deich&&UnderWater(c.P,c.Y+.06f))limit=0;
                     c.Speed=Clamp(limit,Max(0,c.Speed-dt*7),c.Speed+dt*(c.Kind==1?1.45f:3.1f));
-                    if(c.Speed<.4f){c.Wait+=dt;queued++;}else c.Wait=0;
+                    if(gap<dt*c.Speed)c.Speed=gap/dt;
+                    if(c.Speed<.4f){c.Wait+=dt;if(c.Kind!=6)queued++;}else c.Wait=0;
                     c.Delay+=dt;
                     if(c.Wait>90){Cars.RemoveAt(i);continue;}
                     float advance=c.Speed*dt;
@@ -130,11 +191,12 @@ namespace Flutwerk
                             if(c.Kind==4){var target=Plot(c.Target);if(target!=null)target.Fire=false;}
                             Cars.RemoveAt(i);Arrivals++;continue;
                         }
-                        c.Index++;c.S=c.Leg.From;c.Lane=c.Leg.Link.Half>=10&&c.Kind==0?c.Id%2:0;
+                        if(c.Line!=0&&leg.End==null)c.Speed=0;
+                        c.Index++;c.S=c.Leg.From;c.Lane=LaneFor(c);
                     }else c.S+=advance*dir;
                     Position(c);
                 }
-                Delay=Cars.Count==0?0:Clamp((float)queued/Cars.Count,0,1);
+                Delay=motorized==0?0:Clamp((float)queued/motorized,0,1);
             }
         }
     }

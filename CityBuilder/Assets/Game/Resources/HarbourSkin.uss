@@ -1,0 +1,165 @@
+/* Grundton: tiefes Schieferblau, halb durchsichtig. Akzent Hellblau, Zustände Grün, Gelb, Rot. */
+#layout { position:absolute; left:0; right:0; top:0; bottom:0; color:#e9f0f7; font-size:15px; -unity-font-definition:resource("Fonts/Barlow-Medium"); }
+.fill { position:absolute; left:0; right:0; top:0; bottom:0; }
+.row { flex-direction:row; align-items:center; }
+.between { justify-content:space-between; }
+.wrap { flex-wrap:wrap; }
+.grow { flex-grow:1; flex-shrink:1; }
+Label { margin:0; padding:0; }
+.semi { -unity-font-definition:resource("Fonts/Barlow-SemiBold"); }
+.head { -unity-font-definition:resource("Fonts/BarlowCondensed-Bold"); }
+.muted { color:#93a7bd; }
+.small { font-size:13px; }
+.note { color:#93a7bd; font-size:13px; white-space:normal; margin-top:4px; margin-bottom:6px; }
+.text { white-space:normal; font-size:15px; color:#cfdbe7; margin-bottom:8px; }
+.good { color:#7be08a; }
+.warn { color:#f7c64b; }
+.bad { color:#ff8578; }
+
+Button { color:#e9f0f7; background-color:rgba(120,158,196,.16); border-width:0; border-radius:5px; margin:2px; padding:8px 12px; font-size:15px; -unity-text-align:middle-center; flex-shrink:0; -unity-font-definition:resource("Fonts/Barlow-SemiBold"); transition-property:background-color; transition-duration:.09s; }
+Button:hover { background-color:rgba(140,184,226,.34); }
+Button:active { background-color:rgba(160,204,244,.5); }
+Button.on, Button.primary { background-color:#2f9fe0; color:#ffffff; }
+Button.on:hover, Button.primary:hover { background-color:#4bb4f0; }
+Button.danger { background-color:rgba(224,84,72,.32); color:#ffd3cd; }
+Button.danger:hover { background-color:rgba(224,84,72,.6); }
+Button:disabled { opacity:.42; }
+Button.plain { background-color:rgba(0,0,0,0); }
+Button.plain:hover { background-color:rgba(140,184,226,.22); }
+
+/* Fenster */
+.panel { position:absolute; background-color:rgba(19,28,41,.94); border-radius:7px; overflow:hidden; }
+#left { left:18px; top:78px; width:392px; max-height:68%; }
+#right { right:18px; top:78px; width:352px; max-height:68%; }
+.header { flex-direction:row; align-items:center; height:46px; padding:0 6px 0 14px; background-color:#24364d; flex-shrink:0; }
+.header .title { font-size:21px; margin-left:10px; flex-grow:1; flex-shrink:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; -unity-font-definition:resource("Fonts/BarlowCondensed-Bold"); }
+.header Button { width:34px; height:34px; padding:0; align-items:center; justify-content:center; background-color:rgba(0,0,0,0); }
+.header Button:hover { background-color:rgba(255,255,255,.16); }
+.content { padding:12px 14px 14px 14px; }
+.tabs { flex-direction:row; background-color:rgba(10,16,25,.5); padding:4px 8px; flex-shrink:0; }
+.tabs Button { flex-grow:1; flex-basis:0; flex-shrink:1; padding:7px 4px; font-size:14px; background-color:rgba(0,0,0,0); }
+.tabs Button:hover { background-color:rgba(140,184,226,.22); }
+.tabs Button.on { background-color:#2f9fe0; }
+.section { font-size:16px; color:#ffffff; margin-top:12px; margin-bottom:5px; -unity-font-definition:resource("Fonts/BarlowCondensed-Bold"); letter-spacing:.5px; }
+.first { margin-top:0; }
+.line { flex-direction:row; align-items:center; justify-content:space-between; min-height:28px; padding:2px 9px; background-color:rgba(130,164,200,.08); border-radius:4px; margin-bottom:2px; }
+.line .caption { flex-direction:row; align-items:center; flex-shrink:1; }
+.line .caption Label { margin-left:8px; white-space:normal; flex-shrink:1; }
+.line .value { -unity-font-definition:resource("Fonts/Barlow-SemiBold"); margin-left:10px; flex-shrink:0; }
+.sum { background-color:rgba(130,164,200,.2); }
+.bar { height:7px; background-color:rgba(6,11,18,.75); border-radius:4px; overflow:hidden; margin-top:3px; margin-bottom:4px; }
+.fillbar { height:7px; border-radius:4px; }
+.step { width:30px; height:28px; padding:0; align-items:center; justify-content:center; margin:0 1px; }
+.stepvalue { width:58px; -unity-text-align:middle-center; -unity-font-definition:resource("Fonts/Barlow-SemiBold"); }
+.card { background-color:rgba(130,164,200,.09); border-radius:5px; padding:9px 11px; margin-bottom:6px; }
+.chart { height:104px; background-color:rgba(6,11,18,.45); border-radius:5px; margin-bottom:4px; }
+.viewgrid { flex-direction:row; flex-wrap:wrap; }
+.viewgrid Button { width:178px; height:40px; flex-direction:row; align-items:center; padding:0 8px; margin:2px; }
+.viewgrid Button Label { margin-left:9px; font-size:14px; }
+.legend { height:12px; border-radius:6px; overflow:hidden; flex-direction:row; margin-top:8px; }
+
+/* Kopfzeile */
+#topleft { position:absolute; left:18px; top:18px; flex-direction:row; }
+#topright { position:absolute; right:18px; top:18px; flex-direction:row; }
+Button.round { width:48px; height:48px; border-radius:24px; padding:0; margin:0 4px 0 0; align-items:center; justify-content:center; background-color:rgba(19,28,41,.92); border-width:2px; border-color:rgba(140,184,226,.22); }
+#topright Button.round { margin:0 0 0 4px; }
+Button.round:hover { background-color:#2c4460; border-color:rgba(160,208,250,.7); }
+Button.round.on { background-color:#1f6fa8; border-color:#7fd0ff; }
+.badge { position:absolute; right:-3px; top:-4px; min-width:20px; height:20px; border-radius:10px; background-color:#e0574e; color:#ffffff; font-size:12px; -unity-text-align:middle-center; padding:0 5px; -unity-font-definition:resource("Fonts/Barlow-SemiBold"); }
+
+/* Leiste unten */
+#bottom { position:absolute; left:0; right:0; bottom:0; align-items:center; }
+#status { flex-direction:row; align-items:stretch; justify-content:space-between; align-self:stretch; height:56px; background-color:rgba(15,23,34,.96); border-top-width:1px; border-color:rgba(140,184,226,.2); }
+#status > * { flex-direction:row; align-items:center; padding:0 15px; margin:0; border-radius:0; background-color:rgba(0,0,0,0); }
+#status > Button { border-right-width:1px; border-color:rgba(140,184,226,.13); justify-content:flex-start; }
+#status > Button:hover { background-color:rgba(140,184,226,.16); }
+.stage { width:36px; height:36px; border-radius:18px; border-width:2px; border-color:#f7c64b; background-color:#3b3215; color:#ffe08a; font-size:19px; -unity-text-align:middle-center; -unity-font-definition:resource("Fonts/BarlowCondensed-Bold"); margin-right:10px; }
+.statname { font-size:12px; color:#93a7bd; -unity-text-align:upper-left; }
+.statvalue { font-size:19px; -unity-text-align:upper-left; -unity-font-definition:resource("Fonts/Barlow-SemiBold"); }
+.stattext { margin-left:9px; }
+.trend { font-size:13px; margin-left:2px; }
+.demand { width:21px; height:36px; margin:0 3px; justify-content:flex-end; background-color:rgba(6,11,18,.8); border-radius:3px; overflow:hidden; }
+.demand > * { border-radius:3px; }
+.time { width:40px; height:36px; padding:0; margin:0 2px; align-items:center; justify-content:center; }
+
+/* Werkzeugleiste und Baukarten */
+#toolbar { flex-direction:row; align-items:center; background-color:rgba(19,28,41,.95); border-top-left-radius:9px; border-top-right-radius:9px; padding:5px 8px; }
+Button.tool { width:54px; height:52px; padding:0; margin:0 1px; align-items:center; justify-content:center; background-color:rgba(0,0,0,0); border-bottom-width:3px; border-color:rgba(0,0,0,0); border-radius:5px; }
+Button.tool:hover { background-color:rgba(140,184,226,.24); }
+Button.tool.on { background-color:rgba(47,159,224,.34); border-color:#5cc3ff; }
+.gap { width:1px; height:34px; background-color:rgba(140,184,226,.24); margin:0 7px; }
+#tray { flex-direction:row; align-items:flex-end; margin-bottom:8px; }
+.traybox { background-color:rgba(19,28,41,.94); border-radius:7px; padding:8px; }
+#options { width:222px; margin-right:8px; padding:10px 12px; }
+#details { width:262px; margin-left:8px; padding:12px 14px; min-height:150px; }
+.optname { width:74px; color:#93a7bd; font-size:13px; }
+.opt { width:30px; height:32px; padding:0; margin:1px; align-items:center; justify-content:center; }
+Button.asset { width:124px; height:134px; padding:0; margin:2px; align-items:stretch; justify-content:flex-start; background-color:rgba(130,164,200,.11); border-width:2px; border-color:rgba(0,0,0,0); overflow:hidden; }
+Button.asset:hover { background-color:rgba(140,184,226,.26); }
+Button.asset.on { background-color:rgba(47,159,224,.3); border-color:#5cc3ff; }
+.thumb { height:80px; margin:3px 3px 0 3px; -unity-background-scale-mode:scale-to-fit; align-items:center; justify-content:center; }
+.asset .name { font-size:13px; white-space:normal; -unity-text-align:middle-center; height:30px; padding:0 4px; }
+.asset .cost { font-size:13px; -unity-text-align:middle-center; color:#a9d8f7; }
+.locked .thumb { opacity:.32; }
+.lockicon { position:absolute; left:48px; top:28px; }
+
+/* Hinweise */
+#toasts { position:absolute; top:18px; left:32%; right:32%; align-items:center; }
+.toast { flex-direction:row; align-items:center; background-color:rgba(19,28,41,.95); border-radius:6px; border-left-width:4px; border-color:#45baf2; padding:9px 16px 9px 12px; margin-bottom:6px; }
+.toast Label { margin-left:9px; white-space:normal; flex-shrink:1; }
+.toast.error { border-color:#e0574e; }
+.toast.event { border-color:#f7c64b; }
+#advisor { position:absolute; right:18px; top:78px; width:296px; }
+Button.advice { flex-direction:row; align-items:flex-start; justify-content:flex-start; background-color:rgba(19,28,41,.92); border-left-width:4px; border-color:#f7c64b; padding:9px 11px; margin:0 0 6px 0; -unity-text-align:upper-left; }
+Button.advice:hover { background-color:#2c4460; }
+Button.advice.info { border-color:#45baf2; }
+.advice .body { margin-left:9px; flex-shrink:1; }
+.advice .name { font-size:15px; }
+.advice .help { font-size:13px; color:#a9bccf; white-space:normal; -unity-font-definition:resource("Fonts/Barlow-Medium"); }
+#tip { position:absolute; left:0; top:0; max-width:330px; background-color:rgba(10,16,25,.96); border-radius:5px; border-width:1px; border-color:rgba(140,184,226,.35); padding:7px 11px; }
+#tip Label { white-space:normal; font-size:14px; }
+#tip .tiphead { font-size:15px; -unity-font-definition:resource("Fonts/Barlow-SemiBold"); }
+#tip.wrong { border-color:#e0574e; }
+Button.marker { position:absolute; left:0; top:0; width:34px; height:34px; border-radius:17px; padding:0; margin:0; align-items:center; justify-content:center; background-color:rgba(19,28,41,.94); border-width:2px; border-color:#e0574e; transition-duration:0s; }
+Button.marker:hover { background-color:#2c4460; }
+
+/* Hauptmenü */
+#home { flex-direction:row; background-color:rgba(8,14,22,.34); }
+#rail { width:372px; background-color:rgba(13,20,31,.95); padding:44px 34px 24px 34px; }
+#rail .logo { font-size:62px; letter-spacing:3px; -unity-font-definition:resource("Fonts/BarlowCondensed-ExtraBold"); }
+#rail .sub { color:#7fd0ff; font-size:16px; margin-bottom:30px; }
+Button.nav { height:48px; flex-direction:row; align-items:center; justify-content:flex-start; padding:0 14px; margin:2px 0; font-size:18px; background-color:rgba(0,0,0,0); }
+Button.nav Label { margin-left:14px; }
+Button.nav:hover { background-color:rgba(140,184,226,.2); }
+Button.nav.on, Button.nav.primary { background-color:#2f9fe0; }
+#page { width:820px; margin:44px 0 44px 26px; background-color:rgba(19,28,41,.95); border-radius:8px; overflow:hidden; align-self:flex-start; max-height:90%; }
+#page .content { padding:18px 22px 20px 22px; }
+.maps { flex-direction:row; justify-content:space-between; }
+Button.map { width:184px; height:216px; padding:0; margin:0; align-items:stretch; justify-content:flex-start; border-width:2px; border-color:rgba(0,0,0,0); overflow:hidden; }
+Button.map.on { background-color:rgba(47,159,224,.3); border-color:#5cc3ff; }
+.map .picture { height:140px; }
+.map .name { font-size:16px; margin:7px 9px 1px 9px; -unity-text-align:upper-left; }
+.map .help { font-size:12px; color:#a9bccf; margin:0 9px; white-space:normal; -unity-text-align:upper-left; -unity-font-definition:resource("Fonts/Barlow-Medium"); }
+.field { flex-direction:row; align-items:center; min-height:40px; margin-top:6px; }
+.field > Label { width:200px; color:#b9c9d9; }
+Button.mission { flex-direction:row; align-items:center; justify-content:flex-start; padding:11px 14px; margin:0 0 6px 0; -unity-text-align:upper-left; }
+Button.mission Label { white-space:normal; }
+TextField, IntegerField { margin:0; min-height:34px; }
+.unity-base-text-field__input { background-color:rgba(6,11,18,.8); color:#ffffff; border-width:1px; border-color:rgba(140,184,226,.35); border-radius:5px; padding:6px 10px; font-size:16px; }
+Slider { height:26px; margin:0; }
+.unity-base-slider__tracker { background-color:rgba(6,11,18,.85); border-width:0; border-radius:3px; height:6px; }
+.unity-base-slider__dragger { background-color:#45baf2; border-width:0; border-radius:9px; width:18px; height:18px; margin-top:-6px; }
+.unity-base-slider__dragger-border { border-width:0; background-color:rgba(0,0,0,0); }
+ScrollView { flex-shrink:1; }
+.unity-scroller--vertical { width:9px; min-width:9px; border-width:0; background-color:rgba(0,0,0,0); }
+.unity-scroller--vertical > .unity-scroller__low-button, .unity-scroller--vertical > .unity-scroller__high-button { display:none; }
+.unity-scroller--vertical > .unity-scroller__slider { margin:0; width:9px; min-width:9px; }
+.unity-scroller--vertical .unity-base-slider__tracker { background-color:rgba(0,0,0,0); width:9px; height:auto; }
+.unity-scroller--vertical .unity-base-slider__dragger { background-color:rgba(140,184,226,.45); width:7px; height:auto; margin:0; left:1px; border-radius:4px; }
+#modal { align-items:center; justify-content:center; background-color:rgba(6,11,18,.5); }
+#dialog { width:560px; background-color:rgba(19,28,41,.98); border-radius:9px; overflow:hidden; }
+#dialog .banner { height:112px; align-items:center; justify-content:center; background-color:#24364d; }
+#dialog .banner Label { font-size:34px; -unity-font-definition:resource("Fonts/BarlowCondensed-ExtraBold"); margin-top:4px; }
+.unlock { flex-direction:row; align-items:center; width:246px; height:58px; background-color:rgba(130,164,200,.1); border-radius:5px; margin:3px; padding-right:8px; }
+.unlock .picture { width:72px; height:54px; margin-right:8px; -unity-background-scale-mode:scale-to-fit; align-items:center; justify-content:center; }
+.unlock Label { white-space:normal; flex-shrink:1; font-size:14px; }

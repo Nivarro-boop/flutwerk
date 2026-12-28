@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-using System.Linq;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.HighDefinition;
@@ -27,6 +26,7 @@ public static class DeltaBuild
         }
         var settings=rp.currentPlatformRenderPipelineSettings;
         settings.supportWater=true;
+        settings.supportWaterExclusion=true;
         settings.supportSSR=true;
         settings.supportSSAO=true;
         settings.supportVolumetrics=true;
@@ -42,7 +42,7 @@ public static class DeltaBuild
         PlayerSettings.fullScreenMode=FullScreenMode.FullScreenWindow;
         PlayerSettings.resizableWindow=true;
         PlayerSettings.runInBackground=false;
-        PlayerSettings.bundleVersion="0.3.0";
+        PlayerSettings.bundleVersion="0.4.0";
         PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Standalone,"de.flutwerk.delta");
         if (!File.Exists(ScenePath)) {
             var scene=EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);
@@ -55,6 +55,36 @@ public static class DeltaBuild
                 var mat=new Material(Shader.Find("HDRP/"+shader)){enableInstancing=true};
                 AssetDatabase.CreateAsset(mat,path);
             }
+        }
+        const string architecture="Assets/Game/Resources/Architecture.mat";
+        var skin=AssetDatabase.LoadAssetAtPath<Material>(architecture);
+        if(!skin){
+            skin=new Material(Shader.Find("HDRP/Lit")){enableInstancing=true};
+            AssetDatabase.CreateAsset(skin,architecture);
+        }
+        // Erst als HDRP/Lit prüfen lassen, damit Schablonen- und Spiegelwerte stimmen, dann den eigenen Shader einsetzen.
+        var city=Shader.Find("Flutwerk/Architecture");
+        if(!city||ShaderUtil.ShaderHasError(city))throw new InvalidOperationException("Stadt-Shader fehlerhaft");
+        skin.shader=Shader.Find("HDRP/Lit");
+        foreach(var map in new[]{"_BaseColorMap","_EmissiveColorMap","_MaskMap"})skin.SetTexture(map,null);
+        skin.SetColor("_BaseColor",Color.white);skin.SetColor("_EmissiveColor",Color.black);
+        skin.SetFloat("_DoubleSidedEnable",1);skin.SetFloat("_ReceivesSSR",1);
+        HDMaterial.ValidateMaterial(skin);
+        skin.shader=city;skin.enableInstancing=true;
+        EditorUtility.SetDirty(skin);
+        const string exclusion="Assets/Game/Resources/FloodExclusion.mat";
+        if(!File.Exists(exclusion)){
+            var mask=AssetDatabase.LoadAssetAtPath<Material>("Packages/com.unity.render-pipelines.high-definition/Runtime/RenderPipelineResources/Material/MaterialWaterExclusion.mat");
+            if(!mask)throw new InvalidOperationException("HDRP-Material für den Hochwasserschutz fehlt");
+            AssetDatabase.CreateAsset(new Material(mask),exclusion);
+        }
+        const string effects="Assets/Game/Resources/Effects.mat";
+        if(!File.Exists(effects))AssetDatabase.CreateAsset(new Material(Shader.Find("Flutwerk/Effects")){enableInstancing=true},effects);
+        const string uiPath="Assets/Game/Resources/DeltaPanel.asset";
+        if (!File.Exists(uiPath)){
+            var panel=ScriptableObject.CreateInstance<UnityEngine.UIElements.PanelSettings>();
+            panel.themeStyleSheet=AssetDatabase.LoadAssetAtPath<UnityEngine.UIElements.ThemeStyleSheet>("Assets/Game/Resources/DeltaTheme.tss");
+            AssetDatabase.CreateAsset(panel,uiPath);
         }
         AssetDatabase.SaveAssets();
         Debug.Log("FLUTWERK_SETUP_OK "+rp.name);

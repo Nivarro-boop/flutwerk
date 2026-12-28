@@ -5,11 +5,20 @@ using static System.Math;
 
 namespace Flutwerk
 {
+    public enum JunctionRule { Automatic, Signals, Roundabout, Priority }
     public sealed class Junction
     {
         public Point P;
         public float H,Radius;
         public int Component;
+        public JunctionRule Rule;
+        public int Arms;
+        public bool Signals=>Arms>=3&&(Rule==JunctionRule.Signals||Rule==JunctionRule.Automatic&&Arms>=4);
+        public bool Green(Point tangent,float clock){
+            if(!Signals)return true;
+            bool horizontal=Abs(tangent.X)>Abs(tangent.Z);
+            return ((int)((clock+Abs(P.X+P.Z)*.023f)/9)%2==0)==horizontal;
+        }
         public List<Hop> Exits=new List<Hop>();
         public HashSet<int> Streets=new HashSet<int>();
         public bool Crossing=>Streets.Count>1;
@@ -28,6 +37,14 @@ namespace Flutwerk
         public readonly List<Junction> Nodes=new List<Junction>();
         public readonly Dictionary<int,List<(float s,Junction node)>> Marks=new Dictionary<int,List<(float,Junction)>>();
         public int Mainland=-1;
+        public int Revision{get;private set;}
+        readonly Dictionary<(int x,int z),JunctionRule> rules=new Dictionary<(int,int),JunctionRule>();
+        static (int,int) Key(Point p)=>((int)Round(p.X*10),(int)Round(p.Z*10));
+        public void SetRule(Junction node,JunctionRule rule){
+            if(node==null||node.Arms<3||!Nodes.Contains(node))return;
+            node.Rule=rule;
+            if(rule==JunctionRule.Automatic)rules.Remove(Key(node.P));else rules[Key(node.P)]=rule;
+        }
         public int Component(int road)=>Marks.TryGetValue(road,out var list)?list[0].node.Component:-2;
         public bool Connected(int road)=>Component(road)==Mainland;
         public static IEnumerable<(float a,float b,Point p)> Intersections(Road a,Road b){
@@ -54,13 +71,13 @@ namespace Flutwerk
             return node;
         }
         public void Rebuild(List<Road> roads){
-            Nodes.Clear();Marks.Clear();Mainland=-1;
+            Revision++;Nodes.Clear();Marks.Clear();Mainland=-1;
             foreach(var r in roads){
                 Marks[r.Id]=new List<(float,Junction)>();
                 Attach(r,0,r.A);Attach(r,r.Length,r.B);
             }
             for(int i=0;i<roads.Count;i++)for(int j=0;j<i;j++){
-                var a=roads[i];var b=roads[j];
+                var a=roads[i];var b=roads[j];if(!a.BoundsIntersect(b))continue;
                 foreach(var hit in Intersections(a,b))Attach(b,hit.b,hit.p,Attach(a,hit.a,hit.p));
                 // Ein gerundeter Endpunkt an einer Kurve kann eine kleine Lücke lassen.
                 void Touch(Road line,Point tip){
@@ -73,10 +90,14 @@ namespace Flutwerk
                 var m=Marks[r.Id];m.Sort((a,b)=>a.s.CompareTo(b.s));
                 for(int i=1;i<m.Count;i++){
                     var a=m[i-1];var b=m[i];
+                    a.node.Arms++;b.node.Arms++;
                     a.node.Exits.Add(new Hop(r,a.s,b.s,b.node));
                     if(r.Type!=Street.Einbahn)b.node.Exits.Add(new Hop(r,b.s,a.s,a.node));
                 }
             }
+            foreach(var n in Nodes)if(n.Arms>=3&&rules.TryGetValue(Key(n.P),out var rule))n.Rule=rule;
+            var current=Nodes.Where(n=>n.Arms>=3).Select(n=>Key(n.P)).ToHashSet();
+            foreach(var k in rules.Keys.ToList())if(!current.Contains(k))rules.Remove(k);
             int component=0;
             var queue=new Queue<Junction>();
             foreach(var node in Nodes)if(node.Component==0){
@@ -90,13 +111,25 @@ namespace Flutwerk
             }
             foreach(var r in roads)if(r.Outside)Mainland=Component(r.Id);
         }
-        public List<Hop> Route(Road start,float from,Road target,float to,bool walk=false){
-            if(start==null||target==null||Component(start.Id)!=Component(target.Id))return null;
-            bool Allowed(Road r)=>walk?r.Type!=Street.Schnellstrasse:r.Type!=Street.Radweg;
+        // Als Teilstücke zurückgeben, damit auch auf derselben Straße jede Ampel beachtet wird.
+        public void AppendSegment(List<Hop> path,Road road,float from,float to,Junction end){
+            var marks=Marks[road.Id];int sign=to>=from?1:-1;
+            for(int j=0;j<marks.Count;j++){
+                var m=marks[sign>0?j:marks.Count-1-j];
+                if((m.s-from)*sign<.01f||(to-m.s)*sign<.01f)continue;
+                path.Add(new Hop(road,from,m.s,m.node));from=m.s;
+            }
+            if(Abs(from-to)>.001f)path.Add(new Hop(road,from,to,end));
+        }
+        public List<Hop> Route(Road start,float from,Road target,float to,bool walk=false,bool tram=false){
+            if(start==null||target==null||!Marks.ContainsKey(start.Id)||!Marks.ContainsKey(target.Id)||Component(start.Id)!=Component(target.Id))return null;
+            bool Allowed(Road r)=>!r.Flooded&&(tram?r.Type==Street.Allee||r.Type==Street.Boulevard:walk?r.Type!=Street.Schnellstrasse:r.Type!=Street.Radweg);
             float Cost(Road r,float d)=>Abs(d)*(1+Min(4,r.Flow*.045f))/(walk?1.55f:r.Speed*Max(.38f,r.Condition));
             if(!Allowed(start)||!Allowed(target))return null;
-            if(start==target && (walk||to>=from||start.Type!=Street.Einbahn))
-                return new List<Hop>{new Hop(start,from,to,null)};
+            if(start==target && (walk||to>=from||start.Type!=Street.Einbahn)){
+                var direct=new List<Hop>();AppendSegment(direct,start,from,to,null);
+                return direct.Count==0?null:direct;
+            }
             var open=new List<Junction>();var score=new Dictionary<Junction,float>();
             var prev=new Dictionary<Junction,(Junction node,Hop via)>();
             var end=target.At(to,out _,out _);
@@ -136,9 +169,10 @@ namespace Flutwerk
                 }
             }
             if(last==null)return null;
-            var path=new List<Hop>{new Hop(target,lastS,to,null)};
+            var path=new List<Hop>();
             while(last!=null){var step=prev[last];path.Add(step.via);last=step.node;}
-            path.Reverse();path.RemoveAll(h=>h.Length<.01f);
+            path.Reverse();path.RemoveAll(h=>h.Length<.001f);
+            AppendSegment(path,target,lastS,to,null);
             return path.Count==0?null:path;
         }
     }

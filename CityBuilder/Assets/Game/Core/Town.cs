@@ -8,14 +8,14 @@ namespace Flutwerk
     public sealed class Facility
     {
         public string Key,Name,Category,Cover,Info;
-        public int Price,Upkeep,W,D,Jobs,Range,Dirt,Noise,Bonus,Drain;
+        public int Price,Upkeep,W,D,Jobs,Range,Dirt,Noise,Bonus,Drain,Stage;
         public int[] Output;
         public bool Shore;
         public Facility(string line){
             var v=line.Split('|');int N(int i)=>int.Parse(v[i]);
             Key=v[0];Name=v[1];Category=v[2];Price=N(3);Upkeep=N(4);W=N(5);D=N(6);Jobs=N(7);
             Output=new[]{N(8),N(9),N(10),N(11)};Cover=v[12];Range=N(13);Dirt=N(14);Noise=N(15);
-            Shore=N(16)>0;Bonus=N(17);Drain=N(18);Info=v[19];
+            Shore=N(16)>0;Bonus=N(17);Drain=N(18);Info=v[19];Stage=v.Length>20?N(20):0;
         }
         public static Dictionary<string,Facility> Read(string data)=>data.Trim().Split('\n').Select(l=>new Facility(l.Trim())).ToDictionary(f=>f.Key);
     }
@@ -26,13 +26,20 @@ namespace Flutwerk
         public Point P,Front;
         public string Key,District="";
         public bool Dense,Linked,Fire;
+        public float Noise;
+        public int FireHours;
+        public bool OnStilts;
         public bool[] Supply={true,true,true,true};
         public Facility Service;
         public bool Built=>Level>0;
         public bool Home=>Key=="R";
+        static readonly int[,] sizes={
+            {6,8,10,12,14},{34,52,72,98,135},{5,7,9,11,13},{18,28,38,50,64},
+            {9,12,15,18,22},{24,34,44,56,72},{10,14,18,22,26},{40,62,84,112,145}};
+        public float DensityFactor=1; // Verdichtung: große Städte bauen dichter (wird in Refresh je Stunde gesetzt)
         public int Capacity=>Level==0?0:Service!=null?Service.Jobs*Level:
-            (Dense?new[]{0,26,40,58,77,104}[Level]:4+2*Level)*(Key=="I"?2:1);
-        public string Model=>Service!=null?Key:Key+(Dense?"1":"0")+Level+(Style%3);
+            (int)Round(sizes[2*Town.Zones.IndexOf(Key)+(Dense?1:0),Level-1]*DensityFactor);
+        public string Model=>Service!=null?Key:Key+(Dense?"1":"0")+Level+(Key=="R"&&!Dense?Style%6:Style%3);
         public float Distance(Point p){
             Point d=p-P;
             float a=Max(0,Abs(d.Dot(Front))-Depth*.5f),b=Max(0,Abs(d.Dot(Front.Left))-Width*.5f);
@@ -65,7 +72,11 @@ namespace Flutwerk
             Catalog=catalog;Land=new Landscape(seed,map);
         }
         public Road Link(int id)=>Roads.Find(r=>r.Id==id);
-        public Lot Plot(int id)=>Lots.Find(l=>l.Id==id);
+        readonly Dictionary<int,Lot> lotsById=new Dictionary<int,Lot>();
+        public Lot Plot(int id){
+            if(lotsById.Count!=Lots.Count){lotsById.Clear();foreach(var b in Lots)lotsById[b.Id]=b;}
+            return lotsById.TryGetValue(id,out var lot)?lot:null;
+        }
         public bool CanPay(int amount)=>Sandbox||Money>=amount;
         public void Pay(int amount){if(!Sandbox)Money-=amount;}
         public Road Near(Point p,float range,out float s,bool access=false){
@@ -78,7 +89,11 @@ namespace Flutwerk
             return best;
         }
         public Point Snap(Point p){
-            var node=Graph.Nodes.Find(n=>(n.P-p).Length<13);
+            Junction node=null;float best=13*13;
+            foreach(var n in Graph.Nodes){
+                float distance=(n.P-p).Squared;
+                if(distance<best){node=n;best=distance;}
+            }
             if(node!=null)return node.P;
             var r=Near(p,10,out float s);
             return r==null?p:r.At(s,out _,out _);
@@ -86,11 +101,13 @@ namespace Flutwerk
         public Road Plan(Point a,Point ctrl,Point b,Street type,int replace=0){
             var road=new Road(Land,a,ctrl,b,type);
             if(road.Error!=null)return road;
+            if(!Unlocked(StageFor(type))){road.Error="Verfügbar ab "+Stages[StageFor(type)].de;return road;}
             foreach(var other in Roads){
                 if(other.Id==replace)continue;
+                if(!road.BoundsIntersect(other))continue;
                 foreach(var hit in Network.Intersections(road,other)){
-                    if(road.Elevated(hit.a)||other.Elevated(hit.b)){
-                        road.Error="Keine Kreuzung auf Brücke oder Rampe";return road;
+                    if(road.Deck[Clamp((int)Round(hit.a/road.Step),0,road.Last)]||other.Deck[Clamp((int)Round(hit.b/other.Step),0,other.Last)]){
+                        road.Error="Keine Kreuzung auf der Brücke";return road;
                     }
                     road.At(hit.a,out var h1,out var t1);other.At(hit.b,out var h2,out var t2);
                     if(Abs(h1-h2)>.65f){road.Error="Höhenunterschied an der Kreuzung";return road;}
@@ -105,33 +122,47 @@ namespace Flutwerk
                     }else close=0;
                 }
             }
-            foreach(var l in Lots)foreach(var p in road.Points)if(l.Distance(p)<road.Half-.1f){
-                road.Error="Grundstück im Weg";return road;
-            }
+            foreach(var l in Lots)if(l.Built&&InPath(road,l)){road.Error="Gebäude im Weg";return road;}
             if(!CanPay(road.Cost))road.Error="Budget reicht nicht";
             return road;
         }
+        // Freie Bauflächen weichen einer neuen Straße oder Einrichtung, bebaute Grundstücke nicht.
+        static bool InPath(Road road,Lot l){
+            if(!road.NearBounds(l.P,l.Width+l.Depth))return false;
+            foreach(var p in road.Points)if(l.Distance(p)<road.Half-.1f)return true;
+            return false;
+        }
+        int ReleaseLots(Predicate<Lot> match){
+            int n=Lots.RemoveAll(b=>!b.Built&&match(b));
+            if(n>0){lotsById.Clear();Version++;Footprints++;}
+            return n;
+        }
         public bool AddRoad(Road r){
             if(r.Error!=null||r.Id!=0||!CanPay(r.Cost)){Status=r.Error??"Straße nicht baubar";return false;}
+            ReleaseLots(b=>InPath(r,b));
             r.Id=Next++;Roads.Add(r);Pay(r.Cost);Rebuild();return true;
         }
         public bool Upgrade(Road old,Street type){
-            if(old==null || old.Outside || old.Type==type)return false;
+            if(old==null || old.Outside || old.Type==type || !Roads.Contains(old)){
+                Status=old!=null&&old.Outside?"Außenanschluss geschützt":"Anderen Straßentyp wählen";return false;
+            }
             var r=Plan(old.A,old.Control,old.B,type,old.Id);
             if(r.Error!=null){Status=r.Error;return false;}
-            if(!r.Lots && Lots.Any(l=>l.StreetId==old.Id)){Status="Gebäude brauchen eine Zufahrt";return false;}
+            if(!r.Lots && Lots.Any(l=>l.Built&&l.StreetId==old.Id)){Status="Gebäude brauchen eine Zufahrt";return false;}
+            ReleaseLots(b=>InPath(r,b)||!r.Lots&&b.StreetId==old.Id);
             r.Id=old.Id;Pay(r.Cost);Roads[Roads.IndexOf(old)]=r;Rebuild();return true;
         }
         public void Rebuild(){
-            Graph.Rebuild(Roads);Cars.Clear();Version++;
+            Graph.Rebuild(Roads);RoadVersion++;Version++;
+            RemapTraffic();InvalidateTransit();
         }
         public bool CanSculpt(Point p,float radius){
-            return Near(p,radius+17,out _)==null && Lots.All(l=>l.Distance(p)>radius+6);
+            return radius>=1&&radius<=160&&Max(Abs(p.X),Abs(p.Z))<=1016&&Near(p,radius+17,out _)==null && Lots.All(l=>l.Distance(p)>radius+6);
         }
         public bool Terraform(Point p,float radius,float height){
             if(!CanSculpt(p,radius)){Status="Abstand zu Straßen und Gebäuden halten";return false;}
             if(!CanPay(320)){Status="Budget reicht nicht";return false;}
-            Land.Sculpt(new Brush{At=p,Radius=radius,Height=height});TerrainVersion++;Version++;Pay(320);return true;
+            Land.Sculpt(new Brush{At=p,Radius=radius,Height=height});TerrainVersion++;Version++;InvalidateTransit();Pay(320);return true;
         }
         public Lot Proposal(Road r,float s,int side,string key,bool dense,out string error){
             Catalog.TryGetValue(key,out var service);
@@ -141,6 +172,11 @@ namespace Flutwerk
             var b=new Lot{Key=key,StreetId=r.Id,S=s,Side=side,Front=front,Service=service,Dense=dense,
                 P=edge-front*(r.Half+d/2+.92f),Width=w-.45f,Depth=d-.45f,Level=service==null?0:1};
             error=null;
+            b.District=DistrictKeys[(int)DistrictAt(b.P)];
+            if(service==null&&(key==null||key.Length!=1||Zones.IndexOf(key)<0)){error="Unbekanntes Gebiet";return b;}
+            int stage=service?.Stage??StageFor(key,dense);
+            if(!Unlocked(stage)){error="Verfügbar ab "+Stages[stage].de;return b;}
+            if(b.District=="Altstadt"&&dense&&service==null){error="In der Altstadt nur geringe Dichte";return b;}
             if(r.Elevated(s)||!r.Lots)error="Keine Zufahrt auf Brücke oder Schnellstraße";
             if(s<w*.5f || s>r.Length-w*.5f)error="Zu nah am Straßenende";
             float lo=999,hi=-999;
@@ -156,12 +192,50 @@ namespace Flutwerk
                 for(int i=0;i<20;i++)if(Land.Height(b.P+new Point(MathF.Cos(i*.31416f),MathF.Sin(i*.31416f))*(48+d))<0)shore=true;
                 if(!shore)error="Standort am Wasser nötig";
             }
-            if(error==null)foreach(var other in Roads)foreach(var p in other.Points)
+            if(error==null)foreach(var other in Roads)if(other.NearBounds(b.P,w+d))foreach(var p in other.Points)
                 if(b.Distance(p)<other.Half-.2f){error="Straße im Weg";break;}
-            if(error==null && Lots.Exists(b.Overlaps))error="Grundstück belegt";
+            if(error==null && Lots.Exists(l=>(service==null||l.Built)&&b.Overlaps(l)))error="Grundstück belegt";
             if(service!=null && !CanPay(service.Price))error="Budget reicht nicht";
             if(service?.Category=="gross" && Lots.Exists(l=>l.Key==key))error="Wahrzeichen bereits gebaut";
             return b;
+        }
+        public static int ExpansionCost(Lot b)=>b.Service==null||b.Level!=1||b.Service.Category=="gross"?0:b.Service.Price/2;
+        public bool Expand(Lot b){
+            int price=ExpansionCost(b);
+            if(price==0||!Lots.Contains(b)){Status="Nicht erweiterbar";return false;}
+            if(!CanPay(price)){Status="Budget reicht nicht";return false;}
+            Pay(price);b.Level=2;Version++;return true;
+        }
+        public static int RepairCost(Road r)=>(int)Math.Round(r.Length*6*(1-r.Condition)/.65f);
+        // Wasser- und Stromleitungen unter der Straße: neue Straßen bekommen sie automatisch,
+        // bestehende lassen sich per Werkzeug nachrüsten (6 €/m je Leitung) oder wieder entfernen.
+        public static int UtilityCost(Road r)=>(int)Math.Round(r.Length*6*((r.PowerLine?0:1)+(r.WaterLine?0:1)));
+        public bool SetUtilities(Road r){
+            if(r==null||!Roads.Contains(r)){Status="Straße wählen";return false;}
+            if(r.Outside){Status="Außenanschluss geschützt";return false;}
+            bool remove=r.PowerLine&&r.WaterLine;
+            int price=remove?0:UtilityCost(r);
+            if(price>0&&!CanPay(price)){Status="Budget reicht nicht";return false;}
+            Pay(price);r.PowerLine=r.WaterLine=!remove;Version++;Refresh();
+            Status=remove?"Leitungen entfernt":"Leitungen verlegt ("+price.ToString("N0")+" €)";
+            return true;
+        }
+        // Einbahnstraße in Gegenrichtung neu verlegen (kostenlos, Zustand und Leitungen bleiben erhalten).
+        public bool ReverseRoad(Road old){
+            if(old==null||!Roads.Contains(old)){Status="Straße wählen";return false;}
+            if(old.Outside){Status="Außenanschluss geschützt";return false;}
+            if(old.Type!=Street.Einbahn){Status="Nur Einbahnstraßen lassen sich umkehren";return false;}
+            var r=Plan(old.B,old.A+old.B-old.Control,old.A,old.Type,old.Id);
+            if(r.Error!=null){Status=r.Error;return false;}
+            r.Id=old.Id;r.PowerLine=old.PowerLine;r.WaterLine=old.WaterLine;r.Condition=old.Condition;r.Flow=old.Flow;
+            Roads[Roads.IndexOf(old)]=r;Rebuild();
+            Status="Richtung umgekehrt";
+            return true;
+        }
+        public bool Repair(Road r){
+            int price=RepairCost(r);
+            if(price<=0||!CanPay(price)){Status=price<=0?"Straße ist in Ordnung":"Budget reicht nicht";return false;}
+            Pay(price);r.Condition=1;return true;
         }
         public Lot Preview(Point p,string key,bool dense,out string error){
             var r=Near(p,62,out var s,true);
@@ -172,37 +246,56 @@ namespace Flutwerk
         }
         float FloorToPlot(float s)=>MathF.Floor(s/16)*16+8;
         public void Insert(Lot l){
+            if(l.Service!=null)ReleaseLots(l.Overlaps);
             l.Id=Next++;l.Style=(int)(Landscape.Hash(l.Id,4,Land.Seed)*999);
-            Lots.Add(l);Pay(l.Service?.Price??0);Version++;
+            Lots.Add(l);lotsById[l.Id]=l;Pay(l.Service?.Price??0);Version++;Footprints++;
+            if(l.Service?.Drain>0)Flood.Invalidate();
+        }
+        // Welche Grundstücke der Pinsel neu ausweisen würde. Vorschau und Bau nutzen dieselbe Rechnung.
+        public List<Lot> Zoning(Point p,string key,bool dense,float radius){
+            var plan=new List<Lot>();
+            foreach(var r in Roads)if(r.Lots&&r.NearBounds(p,radius+32))for(float s=8;s<r.Length;s+=16){
+                Point at=r.At(s,out _,out var dir);
+                if((at-p).Length>radius+28)continue;
+                for(int side=-1;side<=1;side+=2){
+                    if((at+dir.Left*(side*(r.Half+13))-p).Length>radius)continue;
+                    var b=Proposal(r,s,side,key,dense,out var error);
+                    if(error==null&&!plan.Exists(b.Overlaps))plan.Add(b);
+                }
+            }
+            return plan;
         }
         public int Zone(Point p,string key,bool dense,float radius){
             int n=0;
-            foreach(var r in Roads)if(r.Lots){
-                for(float s=8;s<r.Length;s+=16){
-                    Point at=r.At(s,out _,out var dir);
-                    if((at-p).Length>radius+28)continue;
-                    for(int side=-1;side<=1;side+=2){
-                        var mid=at+dir.Left*(side*(r.Half+13));
-                        if((mid-p).Length>radius)continue;
-                        var b=Proposal(r,s,side,key,dense,out var error);
-                        if(error!=null)continue;Insert(b);n++;
-                    }
-                }
+            if(key==""||key==null){
+                n=ReleaseLots(b=>(b.P-p).Squared<=radius*radius);
+                Status=n==0?"Hier gibt es keine freien Bauflächen":n+" Grundstücke freigegeben";
+                return n;
             }
+            if(key.Length!=1||Zones.IndexOf(key)<0||!Unlocked(StageFor(key,dense))){Status="Gebiet noch gesperrt";return 0;}
+            foreach(var l in Lots)if(!l.Built&&(l.P-p).Squared<=radius*radius&&(l.Key!=key||l.Dense!=dense)&&(!dense||l.District!="Altstadt")){
+                l.Key=key;l.Dense=dense;l.Progress=0;Version++;n++;
+            }
+            foreach(var b in Zoning(p,key,dense,radius)){Insert(b);n++;}
             Status=n>0?n+" Grundstücke ausgewiesen":"Keine freien Bauflächen im Pinsel";
             return n;
         }
         public bool Remove(Point p){
             var b=Lots.Find(l=>l.Distance(p)<1.5f);
             if(b!=null){
-                Lots.Remove(b);Pay(-(b.Service?.Price??0)/4);
+                Lots.Remove(b);lotsById.Remove(b.Id);Footprints++;
+                foreach(var line in Lines.Where(l=>l.Stops.Contains(b.Id)).ToList())DeleteLine(line);
+                Cars.RemoveAll(c=>c.Target==b.Id);
+                Pay(-(b.Service?.Price??0)/4);Flood.Invalidate();
                 People.RemoveAll(a=>a.Home==b.Id);
-                foreach(var a in People)if(a.Work==b.Id)a.Work=0;
+                foreach(var a in People)if(a.Work==b.Id){a.Work=0;a.Income=0;}
+                if(b.Home){var owners=new HashSet<int>(People.Select(p=>p.Id));Cars.RemoveAll(c=>c.Owner!=0&&!owners.Contains(c.Owner));}
                 Version++;return true;
             }
             var r=Near(p,13,out _);
             if(r==null||r.Outside){Status="Kein abreißbares Objekt";return false;}
-            if(Lots.Any(l=>l.StreetId==r.Id)){Status="Erst die angrenzenden Grundstücke abreißen";return false;}
+            if(Lots.Any(l=>l.Built&&l.StreetId==r.Id)){Status="Erst die angrenzenden Gebäude abreißen";return false;}
+            ReleaseLots(l=>l.StreetId==r.Id);
             Roads.Remove(r);Pay(-r.Cost/5);Rebuild();return true;
         }
     }

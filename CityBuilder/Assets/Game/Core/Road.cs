@@ -7,12 +7,13 @@ namespace Flutwerk
     public enum Street { Wohnweg, Strasse, Allee, Schnellstrasse, Deich, Einbahn, Boulevard, Radweg }
     public sealed class Road
     {
+        public const float DikeCrest=4.5f;
         public static readonly int[] Widths={8,12,20,20,10,9,26,5};
         public static readonly int[] Prices={8,14,32,49,35,12,52,6};
         public static readonly float[] Speeds={8,13.9f,16.7f,25,11,11,19,5};
         public Street Type;
         public int Id,Cost;
-        public bool Outside;
+        public bool Outside,Flooded,PowerLine=true,WaterLine=true; // Leitungen liegen automatisch unter jeder neuen Straße
         public Point A,Control,B;
         public Point[] Points;
         public float[] H,Ground;
@@ -21,6 +22,9 @@ namespace Flutwerk
         public float Step,Length,BridgeLength,Condition=1,Flow;
         public int SpeedLimit;
         public string Error;
+        float minX=float.PositiveInfinity,maxX=float.NegativeInfinity,minZ=float.PositiveInfinity,maxZ=float.NegativeInfinity;
+        public bool NearBounds(Point p,float range)=>p.X>=minX-range&&p.X<=maxX+range&&p.Z>=minZ-range&&p.Z<=maxZ+range;
+        public bool BoundsIntersect(Road other)=>minX<=other.maxX&&maxX>=other.minX&&minZ<=other.maxZ&&maxZ>=other.minZ;
         public float Half=>Widths[(int)Type]*.5f;
         public float Speed=>SpeedLimit>0?SpeedLimit/3.6f:Speeds[(int)Type];
         public bool Lots=>Type!=Street.Schnellstrasse && Type!=Street.Deich && Type!=Street.Radweg;
@@ -57,7 +61,7 @@ namespace Flutwerk
             }
             Length=Max(.01f,arc[64]);
             if((a-b).Length<12) Error="Mindestens 12 m Abstand";
-            if(Length>1500) Error="Strecke in Abschnitte teilen";
+            if(Length>3000) Error="Strecke in Abschnitte teilen";
             int n=Clamp((int)Ceiling(Length/3),2,512);
             Step=Length/n;Points=new Point[n+1];H=new float[n+1];Ground=new float[n+1];Deck=new bool[n+1];
             int k=0;
@@ -70,15 +74,15 @@ namespace Flutwerk
             var wet=new bool[n+1];
             for(int i=0;i<=n;i++){
                 Point p=Points[i],normal=Tangent(i).Left*Half;
+                minX=Min(minX,p.X-Half);maxX=Max(maxX,p.X+Half);minZ=Min(minZ,p.Z-Half);maxZ=Max(maxZ,p.Z+Half);
                 if(Max(Abs(p.X),Abs(p.Z))>1016)Error="Außerhalb der Karte";
                 if(i>0 && Tangent(i).Dot(Tangent(i-1))<.965f)Error="Kurve zu eng";
                 float h=land.Height(p),l=land.Height(p+normal),r=land.Height(p-normal);
                 Ground[i]=h;
                 H[i]=Max(h,Max(l,r))+.18f;
-                if(dike)H[i]=Max(H[i],Min(4.5f,Min(land.Height(a)+.18f+.115f*i*Step,land.Height(b)+.18f+.115f*(n-i)*Step)));
+                if(dike)H[i]=Max(H[i],Min(DikeCrest,Min(land.Height(a)+.18f+.115f*i*Step,land.Height(b)+.18f+.115f*(n-i)*Step)));
                 wet[i]=Min(h,Min(l,r))<1.15f;
             }
-            if(wet[0]||wet[n])Error="Beide Enden auf trockenes Land setzen";
             if(!dike)for(int i=0;i<=n;i++)if(wet[i]){
                 int start=Max(0,i-2);
                 while(i<n && wet[i+1])i++;
@@ -87,18 +91,29 @@ namespace Flutwerk
                 }
                 Spans.Add((start,Min(n,i+2)));
             }
+            if(wet[0]||wet[n])Error="Beide Enden auf trockenes Land setzen"; // Widerlager auf Land – Rampen selbst sind frei formbar
+            float endA=H[0],endB=H[n];
+            // Brücken folgen dem Gelände glatt (keine flache Raster-Krone, keine Rampen-Fehler).
             foreach(var span in Spans){
-                float crown=6.4f;
-                for(int i=span.first;i<=span.last;i++)crown=Max(crown,H[i]);
-                for(int i=span.first;i<=span.last;i++){Deck[i]=true;H[i]=crown;}
+                for(int i=span.first;i<=span.last;i++){Deck[i]=true;H[i]=Max(H[i],Max(6.4f,Ground[i]+.55f));}
                 BridgeLength+=(span.last-span.first)*Step;
             }
+            if(Spans.Count>0)for(int i=0;i<=n;i++)foreach(var span in Spans){
+                if(i>=span.first&&i<=span.last)continue;
+                float dEnd=(i<span.first?span.first-i:i-span.last)*Step,f=Clamp(1-dEnd/30,0,1),s=f*f*(3-2*f);
+                if(s>0)H[i]=Max(H[i],H[i]+(6.4f-H[i])*s);
+            }
             float grade=type==Street.Schnellstrasse?.055f:Spans.Count>0?.079f:.125f;
-            for(int i=1;i<=n;i++)H[i]=Max(H[i],H[i-1]-grade*Step);
-            for(int i=n-1;i>=0;i--)H[i]=Max(H[i],H[i+1]-grade*Step);
-            var copy=(float[])H.Clone();
-            for(int i=2;i<n-1;i++)H[i]=Max(H[i],(copy[i-2]+2*copy[i-1]+3*copy[i]+2*copy[i+1]+copy[i+2])/9);
-            if(Error==null && (H[0]-Ground[0]>.82f || H[n]-Ground[n]>.82f))Error=Spans.Count>0?"Längere Brückenrampen nötig":"Steigung zu groß";
+            for(int pass=0;pass<2;pass++){
+                for(int i=1;i<=n;i++)H[i]=Max(H[i],H[i-1]-grade*Step);
+                for(int i=n-1;i>=0;i--)H[i]=Max(H[i],H[i+1]-grade*Step);
+                var copy=(float[])H.Clone();
+                for(int i=1;i<n;i++)H[i]=Max(H[i],(copy[i-1]+2*copy[i]+copy[i+1])/4);
+            }
+            int blend=Min(n,Max(2,(int)Round(18/Step)));
+            for(int j=0;j<blend;j++){float f=j/(float)blend,s=f*f*(3-2*f);H[j]=endA+(H[j]-endA)*s;}
+            for(int j=0;j<blend;j++){int i=n-j;float f=j/(float)blend,s=f*f*(3-2*f);H[i]=endB+(H[i]-endB)*s;}
+            H[0]=endA;H[n]=endB;
             Cost=(int)Round(Prices[(int)Type]*(Length+2.6f*BridgeLength));
         }
     }

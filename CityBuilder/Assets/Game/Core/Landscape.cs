@@ -72,6 +72,12 @@ namespace Flutwerk
             float shore=d-width;
             if(Map==1)shore=Min(shore,Abs(x+676+MathF.Sin(z/163)*71)-35);
             if(Map==2)shore=Min(shore,MathF.Sqrt((x-586)*(x-586)+(z-518)*(z-518))-173);
+            // Die Bucht zieht sich weit ins östliche Flachland. Der westliche Startkorridor bleibt frei.
+            if(Map==3){
+                float inlet=MathF.Sqrt((x-215)*(x-215)*.52f+(z-275)*(z-275))-242;
+                shore=Min(shore,inlet+42*(Noise(x/165,z/184,17)-.5f));
+                shore=Min(shore,Abs(x-225-MathF.Sin(z/190)*64)-122*Smooth(-40,320,z)+Max(0,160-z));
+            }
             shore=Min(shore,768-z+(Noise(x/240,17)-.5f)*270);
             float hills=Smooth(445,1000,Max(Abs(x),-z));
             if(z<0)hills*=Smooth(16,138,Abs(x+336));
