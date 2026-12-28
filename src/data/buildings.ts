@@ -10,10 +10,10 @@ export const ZONES: Record<Zone, { name: string; info: string; color: string; hi
 };
 /** Bewohner bzw. Arbeitsplätze je Stufe (1–5) auf einem 16-m-Grundstück. */
 export const CAPACITY: Record<Zone, [number[], number[]]> = {
-  R: [[6, 8, 10, 12, 14], [34, 48, 64, 84, 110]],
-  C: [[5, 7, 9, 11, 13], [18, 26, 34, 44, 56]],
-  I: [[9, 12, 15, 18, 22], [24, 32, 40, 50, 62]],
-  O: [[10, 14, 18, 22, 26], [40, 58, 78, 102, 130]],
+  R: [[6, 8, 10, 12, 14], [34, 52, 72, 98, 135]],
+  C: [[5, 7, 9, 11, 13], [18, 28, 38, 50, 64]],
+  I: [[9, 12, 15, 18, 22], [24, 34, 44, 56, 72]],
+  O: [[10, 14, 18, 22, 26], [40, 62, 84, 112, 145]],
 };
 export const LEVEL_NAMES = ['Einfach', 'Solide', 'Gepflegt', 'Gehoben', 'Exquisit'];
 
@@ -24,6 +24,18 @@ export interface Service {
 }
 const s = (name: string, info: string, group: Group, cost: number, upkeep: number, w: number, d: number, level: number, jobs: number, x: Partial<Service> = {}): Service => ({ name, info, group, cost, upkeep, w, d, level, jobs, ...x });
 export const SERVICES = {
+  bio: s('Biomasseheizwerk', 'Stetige Energie, verarbeitet Reststoffe', 'energie', 16500, 265, 40, 32, 2, 14, { power: 880, garbage: 360, pollution: 14, noise: 12 }),
+  waerme: s('Geothermiewerk', 'Grundlast ohne Abgase', 'energie', 68000, 470, 40, 32, 4, 18, { power: 3200, noise: 6 }),
+  turm: s('Wasserturm', 'Lokale Trinkwasserversorgung', 'wasser', 4200, 62, 16, 16, 0, 2, { water: 780 }),
+  filter: s('Pflanzenkläranlage', 'Grüne Becken reinigen das Abwasser', 'wasser', 8700, 123, 48, 32, 1, 7, { sewage: 1250, pollution: -4 }),
+  kita: s('Kindertagesstätte', 'Frühe Bildung direkt im Wohngebiet', 'dienste', 3200, 78, 24, 24, 0, 8, { cover: 'schule', range: 390 }),
+  bibliothek: s('Stadtbibliothek', 'Lesesaal und Lernplätze', 'dienste', 12200, 184, 32, 24, 2, 12, { cover: 'schule', range: 1080 }),
+  rettung: s('Rettungsstation', 'Notversorgung im eigenen Quartier', 'dienste', 3600, 108, 24, 16, 1, 8, { cover: 'klinik', range: 510 }),
+  revier: s('Polizeipräsidium', 'Große Einsatzreichweite', 'dienste', 23200, 380, 40, 32, 3, 42, { cover: 'polizei', range: 1650 }),
+  loeschzug: s('Berufsfeuerwehr', 'Große Wache mit Übungsturm', 'dienste', 28500, 435, 40, 32, 3, 38, { cover: 'feuer', range: 1800, noise: 12 }),
+  sport: s('Sportplatz', 'Rasenfeld mit Tribünen', 'parks', 7800, 96, 48, 32, 1, 5, { cover: 'park', range: 650, noise: 6 }),
+  bad: s('Freibad', 'Schwimmbecken und Liegewiese', 'parks', 13800, 176, 40, 32, 2, 12, { cover: 'park', range: 900 }),
+  pavillon: s('Kirschgarten', 'Stille Wege am Teepavillon', 'parks', 3700, 34, 24, 24, 0, 1, { cover: 'park', range: 460, pollution: -3 }),
   wind: s('Windrad', 'Sauberer Strom für den Anfang', 'energie', 3200, 45, 16, 16, 0, 0, { power: 320, noise: 8 }),
   solar: s('Solarfeld', 'Leiser Strom, braucht Platz', 'energie', 9500, 90, 48, 32, 2, 2, { power: 900 }),
   gezeiten: s('Gezeitenturbine', 'Nutzt Ebbe und Flut, nur am Ufer', 'energie', 24000, 210, 32, 24, 3, 6, { power: 2600, shore: true }),

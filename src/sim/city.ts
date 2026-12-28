@@ -45,7 +45,7 @@ export class City {
   tax: Record<Zone, number> = { R: 9, C: 9, I: 9, O: 9 };
   budget: Record<string, number> = { energie: 100, wasser: 100, dienste: 100, parks: 100, verkehr: 100 };
   policy: Record<Policy, boolean> = { pfahl: false, freifahrt: false, trennung: false, nachtruhe: false };
-  stage = 0; task = 0; taskList: number[] = [0, 1, 2]; doneTasks: number[] = [];
+  stage = 0; task = 0; taskList: number[] = [0, 1, 2]; doneTasks: number[] = []; milestonesDone = 0;
   won = false; lost = false;
   dirty = { roads: true, lots: true, buildings: true, district: true };
   undoStack: Journal[] = []; private j: Journal | null = null;
@@ -150,7 +150,7 @@ export class City {
     if (dist(a.x, a.z, b.x, b.z) < 14) error = 'Zu kurz';
     else if (cv.len > 900) error = 'Zu lang. Bau in Abschnitten.';
     for (let i = 1; !error && i < cv.n; i++) {
-      if (Math.abs(cv.y[i] - cv.y[i - 1]) > step * (cv.bridge ? 0.24 : 0.55)) error = 'Zu steil';
+      if (Math.abs(cv.y[i] - cv.y[i - 1]) > step * (cv.bridge ? 0.4 : 0.55)) error = 'Zu steil';
     }
     for (const id of this.nearBuildings(cv, ROADS[type].w / 2)) {
       const d = SVC[this.buildings.get(id)!.k];
@@ -242,7 +242,7 @@ export class City {
   make(k: string, r: Rect, edge: number, s: number, lots: number[], hi = false): Building {
     return { id: this.nextId++, k, x: r.x, z: r.z, rot: r.rot, w: r.w, d: r.d, y: this.baseY(r) + (this.policy.pfahl && !SVC[k] ? 1.6 : 0), hi, lvl: 1, edge, s, lots, v: Math.floor(this.rand.next() * 1000), pop: 0, cap: 0, jobs: SVC[k]?.jobs ?? 0, work: 0, hap: 55, value: 0, age: 0, bad: 0, power: true, water: true, sewage: true, garbage: true, link: true, dead: false, fire: 0, flood: 0, dmg: 0, f: [] };
   }
-  capacity(b: Building) { return CAPACITY[b.k as Zone][b.hi ? 1 : 0][b.lvl - 1] * (b.w > 20 ? 2 : 1); }
+  capacity(b: Building) { return Math.round(CAPACITY[b.k as Zone][b.hi ? 1 : 0][b.lvl - 1] * (b.w > 20 ? 2 : 1) * (1 + Math.max(0, this.stage - 3) * 0.15)); } // Verdichtung: große Städte bauen dichter
   /** Wo würde das Gebäude an dieser Stelle stehen? */
   spot(key: string, x: number, z: number): { r: Rect; edge: number; s: number } | string {
     const d = SVC[key], q = this.nearestEdge(x, z, 60, e => e.type !== 'schnell'); if (!q) return 'Zu weit von einer Straße entfernt';

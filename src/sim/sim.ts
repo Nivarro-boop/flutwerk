@@ -1,7 +1,7 @@
 // Stündliche Stadtsimulation: Wasser, Versorgung, Bürger, Wirtschaft, Ereignisse.
 import { ROADS } from '../data/roads';
 import { SVC, type Cover, type Zone } from '../data/buildings';
-import { SCENARIOS, STAGES, TASKS, type Goal, type Metric } from '../data/progress';
+import { MILESTONES, SCENARIOS, STAGES, TASKS, type Goal, type Metric } from '../data/progress';
 import { City, DC, DN, HOURS, TICKS_HOUR, gridIdx, type Building, type Factor, type Household } from './city';
 import { CELL, HALF, N } from './terrain';
 import { clamp, dist, smooth } from './geom';
@@ -42,9 +42,11 @@ export class Sim {
   // ── Gezeiten und Wasser ────────────────────────────────────────
   levelAt(h: number) {
     const amp = 0.95 + 0.3 * Math.cos((h / (HOURS * 14)) * Math.PI * 2); let v = amp * Math.sin((h / 12.4) * Math.PI * 2) * 0.9;
-    if (this.surge) { const k = (h - this.surge.at) / 9; if (k > 0 && k < 1) v += Math.sin(k * Math.PI) * this.surge.height * (this.has('sperrwerk') ? 0.25 : 1); }
+    if (this.surge) { const k = (h - this.surge.at) / 9; if (k > 0 && k < 1) v += Math.sin(k * Math.PI) * this.surgeHeight(); }
     return v;
   }
+  /** Scheitelhöhe der Sturmflut, ein Sturmflutwehr hält drei Viertel ab. */
+  surgeHeight() { return (this.surge?.height ?? 0) * (this.has('sperrwerk') ? 0.25 : 1); }
   has(k: string) { for (const b of this.c.buildings.values()) if (b.k === k) return true; return false; }
   private tide() {
     const h = this.c.tick / TICKS_HOUR; this.level = this.levelAt(h);
@@ -57,7 +59,7 @@ export class Sim {
     this.wet = w; this.wetChanged = true;
   }
   isWet(x: number, z: number) { return this.wet[clamp(Math.round((z + HALF) / CELL), 0, N - 1) * N + clamp(Math.round((x + HALF) / CELL), 0, N - 1)] === 1; }
-  private edgeWet(id: number) { const cv = this.c.curves.get(id); if (!cv || this.level < 0.6) return false; for (let i = 0; i < cv.n; i += 3) if (cv.y[i] + 0.2 < this.level && this.isWet(cv.x[i], cv.z[i])) return true; return false; }
+  private edgeWet(id: number) { const cv = this.c.curves.get(id); if (!cv || this.level < 0.6) return false; for (let i = 0; i < cv.n; i++) if (cv.y[i] + 0.2 < this.level && this.isWet(cv.x[i], cv.z[i])) return true; return false; }
 
   // ── Netz ───────────────────────────────────────────────────────
   private roads() {
@@ -103,18 +105,27 @@ export class Sim {
   private events(h: number) {
     const c = this.c, r = c.rand;
     if (h >= this.weatherEnd) { const x = r.next(); this.weather = x < 0.42 ? 'klar' : x < 0.68 ? 'wolkig' : x < 0.88 ? 'regen' : 'nebel'; this.weatherEnd = h + 8 + Math.floor(r.next() * 20); }
-    if (!this.surge && h >= this.nextSurge - 24) { this.surge = { at: this.nextSurge, height: 1.3 + r.next() * 1.1 + Math.min(0.7, c.day * 0.006) }; c.say('warn', `Sturmflut in ${this.nextSurge - h} Stunden, rund ${this.surge.height.toFixed(1).replace('.', ',')} m über Normal`); }
+    if (!this.surge && h >= this.nextSurge - 24) { this.surge = { at: this.nextSurge, height: 1.3 + r.next() * 1.1 + Math.min(0.7, c.day * 0.006) }; c.say('warn', `Sturmflut in ${this.nextSurge - h} Stunden, rund ${this.surgeHeight().toFixed(1).replace('.', ',')} m über Normal`); }
     if (this.surge) {
       if (h === this.surge.at) { this.weather = 'sturm'; this.weatherEnd = h + 10; c.say('warn', 'Die Sturmflut läuft auf'); }
       if (h > this.surge.at + 10) { this.surge = null; this.surges++; this.nextSurge = h + (c.opt.surgeEvery ?? 11) * HOURS + Math.floor(r.next() * 5 * HOURS); c.say('info', 'Die Sturmflut ist vorüber'); }
     }
   }
+  generatorFactor(key:string) {
+    const hour=this.c.hour, weather=this.weather;
+    if (key==='solar') return Math.max(0, Math.sin(Math.PI*(hour-6)/12)) *
+      ({klar:1,wolkig:.68,nebel:.38,regen:.29,sturm:.12})[weather];
+    if (key==='wind') return weather==='sturm' ? .35 : Math.min(1,.83+.14*Math.sin(this.c.tick/165)+(weather==='regen'?.14:0));
+    if (key==='gezeiten' || key==='mondkraft') return .38+.62*Math.abs(Math.cos(this.c.tick/TICKS_HOUR*2*Math.PI/12.4));
+    return 1;
+  }
   private utilities() {
+    this.t.weatherSpeed=({klar:1,wolkig:1,regen:.84,nebel:.72,sturm:.57})[this.weather];
     const c = this.c, sum = new Map<number, Record<string, [number, number]>>(), keys = ['power', 'water', 'sewage', 'garbage'] as const, of = (k: number) => { let s = sum.get(k); if (!s) sum.set(k, (s = { power: [0, 0], water: [0, 0], sewage: [0, 0], garbage: [0, 0] })); return s; };
     const need = (b: Building): [number, number, number, number] => { const s = SVC[b.k]; if (s) return [s.power ? 0 : s.group === 'parks' ? 0.5 : 4 + s.jobs * 0.5, s.jobs * 0.2, s.jobs * 0.2, s.jobs * 0.1]; if (b.dead) return [0, 0, 0, 0]; const u = b.k === 'R' ? b.pop : b.work, i = b.k === 'I' ? 2.2 : b.k === 'R' ? 0.8 : 1.2; return [1 + u * i, 0.5 + u * (b.k === 'I' ? 1.4 : 0.9), 0.5 + u * (b.k === 'I' ? 1.3 : 0.9), u * (b.k === 'I' ? 0.9 : 0.55) * (c.policy.trennung ? 0.7 : 1)]; };
-    for (const b of c.buildings.values()) { const s = of(this.compOf(b.edge)), n = need(b), d = SVC[b.k]; keys.forEach((k, i) => (s[k][1] += n[i])); if (d && !b.dead && !b.fire) for (const k of keys) if (d[k]) s[k][0] += d[k]! * (0.5 + 0.5 * this.groupBudget(b.k)) * (k === 'power' || b.power ? 1 : 0.2); }
+    for (const b of c.buildings.values()) { const s = of(this.compOf(b.edge)), n = need(b), d = SVC[b.k]; keys.forEach((k, i) => (s[k][1] += n[i])); if (d && !b.dead && !b.fire) for (const k of keys) if (d[k]) s[k][0] += d[k]! * (k==='power' ? this.generatorFactor(b.k) : 1) * (0.5 + 0.5 * this.groupBudget(b.k)) * (k === 'power' || b.power ? 1 : 0.2); }
     for (const k of keys) this.sums[k] = [0, 0];
-    for (const s of sum.values()) for (const k of keys) { this.sums[k][0] += s[k][0]; this.sums[k][1] += s[k][1]; }
+    for (const s of [of(this.root)]) for (const k of keys) { this.sums[k][0] += s[k][0]; this.sums[k][1] += s[k][1]; }
     for (const b of c.buildings.values()) { const s = of(this.compOf(b.edge)); b.link = this.compOf(b.edge) === this.root; for (const k of keys) { const q = s[k], ratio = q[1] <= 0 ? 1 : q[0] / q[1]; b[k] = ratio >= 1 || (b.v % 100) / 100 < ratio; } const pop = this.pop; if (pop < 150) b.garbage = true; if (pop < 60) b.sewage = true; }
   }
   private factors(b: Building): Factor[] {
@@ -176,7 +187,7 @@ export class Sim {
   }
   ignite(b: Building) {
     b.fire = 1; const c = this.c; c.dirty.buildings = true; c.say('warn', 'Es brennt: ' + (SVC[b.k]?.name ?? 'Wohn- oder Geschäftshaus'), b.x, b.z);
-    if (!this.traffic) return; let best: Building | null = null, bd = 1e9; for (const o of c.buildings.values()) if (o.k === 'wache') { const d = dist(o.x, o.z, b.x, b.z); if (d < bd) { bd = d; best = o; } } if (best && bd < 1400) this.t.spawn(KIND.fire, best.edge, best.s, b.edge, b.s, { fire: b.id });
+    if (!this.traffic) return; let best: Building | null = null, bd = 1e9; for (const o of c.buildings.values()) if (SVC[o.k]?.cover === 'feuer' && !o.dead && !o.fire && o.power) { const d = dist(o.x, o.z, b.x, b.z); if (d < bd) { bd = d; best = o; } } if (best && bd < 1400) this.t.spawn(KIND.fire, best.edge, best.s, b.edge, b.s, { fire: b.id });
   }
   private zones() {
     const c = this.c, r = c.rand, J = this.jobsBy, pop = this.pop, work = c.homes.size; let svc = 0, full = 0, vac = 0; for (const b of c.buildings.values()) { if (SVC[b.k]) svc += b.jobs; full += b.work; if (b.k === 'R' && !b.dead) vac += b.cap - b.pop; }
@@ -237,6 +248,7 @@ export class Sim {
   private progress() {
     const c = this.c;
     while (c.stage < STAGES.length - 1 && this.pop >= STAGES[c.stage + 1].pop) { c.stage++; const s = STAGES[c.stage]; if (!c.opt.sandbox) c.money += s.reward; c.say('gut', `Stadtstufe erreicht: ${s.name}. Prämie ${s.reward.toLocaleString('de-DE')} €`); }
+    while (c.milestonesDone < MILESTONES.length && this.pop >= MILESTONES[c.milestonesDone].pop) { const m = MILESTONES[c.milestonesDone++]; if (!c.opt.sandbox) c.money += m.reward; c.say('gut', `Meilenstein erreicht: ${m.name} (${m.pop.toLocaleString('de-DE')} Einwohner). +${m.reward.toLocaleString('de-DE')} €`); }
     for (const i of [...c.taskList]) if (this.metric(TASKS[i].goal.m) >= TASKS[i].goal.v) { c.taskList = c.taskList.filter(k => k !== i); c.doneTasks.push(i); if (!c.opt.sandbox) c.money += TASKS[i].reward; c.say('gut', `Auftrag erfüllt: ${TASKS[i].title}. +${TASKS[i].reward.toLocaleString('de-DE')} €`); const n = TASKS.findIndex((_, k) => !c.doneTasks.includes(k) && !c.taskList.includes(k)); if (n >= 0) c.taskList.push(n); }
     const sc = this.scenario(); if (sc && !c.won && !c.lost) { if (sc.goals.every(g => this.metric(g.m) >= g.v)) { c.won = true; c.say('gut', `Szenario geschafft: ${sc.name}`); } else if (c.day >= sc.days) c.lost = true; }
   }
@@ -259,6 +271,6 @@ export class Sim {
   stats(): Stats {
     const c = this.c, h = c.tick / TICKS_HOUR, sc = this.scenario(), g = (q: Goal) => ({ text: q.text, have: this.metric(q.m), want: q.v }); let jam = 0, n = 0; for (const v of this.t.slow.values()) if (v > 0.02) { jam += v; n++; }
     let jobs = 0, full = 0; for (const b of c.buildings.values()) { jobs += b.jobs; full += b.work; } let riders = this.ridersYesterday; if (!riders) for (const l of c.lines.values()) riders += l.today;
-    return { tick: c.tick, money: c.money, pop: this.pop, happy: this.happy, jobs, jobsFull: full, unemployed: this.unemployed, edu: this.edu, stage: c.stage, demand: { ...this.demand }, power: this.sums.power, water: this.sums.water, sewage: this.sums.sewage, garbage: this.sums.garbage, net: this.net, ledger: Object.entries(this.ledger), goods: this.goods, level: this.levelAt(h), forecast: Array.from({ length: 49 }, (_, i) => this.levelAt(h + i / 2)), surge: this.surge ? { ...this.surge, on: h >= this.surge.at } : null, weather: this.weather, riders, cars: this.t.cars.length + this.t.ships.length, jam: n ? jam / n : 0, hist: this.hist, sandbox: c.opt.sandbox, won: c.won, lost: c.lost, goals: sc ? sc.goals.map(g) : [], daysLeft: sc ? sc.days - c.day : 0, tasks: c.taskList.map(i => ({ title: TASKS[i].title, reward: TASKS[i].reward, ...g(TASKS[i].goal) })), surges: this.surges };
+    return { tick: c.tick, money: c.money, pop: this.pop, happy: this.happy, jobs, jobsFull: full, unemployed: this.unemployed, edu: this.edu, stage: c.stage, demand: { ...this.demand }, power: this.sums.power, water: this.sums.water, sewage: this.sums.sewage, garbage: this.sums.garbage, net: this.net, ledger: Object.entries(this.ledger), goods: this.goods, level: this.levelAt(h), forecast: Array.from({ length: 49 }, (_, i) => this.levelAt(h + i / 2)), surge: this.surge ? { ...this.surge, height: this.surgeHeight(), on: h >= this.surge.at } : null, weather: this.weather, riders, cars: this.t.cars.length + this.t.ships.length, jam: n ? jam / n : 0, hist: this.hist, sandbox: c.opt.sandbox, won: c.won, lost: c.lost, goals: sc ? sc.goals.map(g) : [], daysLeft: sc ? sc.days - c.day : 0, tasks: c.taskList.map(i => ({ title: TASKS[i].title, reward: TASKS[i].reward, ...g(TASKS[i].goal) })), surges: this.surges };
   }
 }

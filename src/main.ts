@@ -1,4 +1,9 @@
 import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { FinishPass } from './render/finish';
 import { Env, U } from './world/env';
 import { CityView } from './render/cityview';
 import { Tools } from './tools/tools';
@@ -12,8 +17,10 @@ import type { Options } from './sim/city';
 
 const canvas = document.getElementById('welt') as HTMLCanvasElement;
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.02; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.96; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(42, 1, 2, 9000), env = new Env(scene), view = new CityView(scene), sound = new Sound();
+// Leuchten (Bloom) für Fenster, Laternen und Sonnenglanz; bei niedriger Qualität wird direkt gezeichnet.
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(1, 1, THREE.UnsignedIntType) })), bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.3, 0.55, 1); composer.addPass(new RenderPass(scene, cam)); composer.addPass(new FinishPass(cam, U.night)); composer.addPass(bloom); composer.addPass(new OutputPass()); renderer.info.autoReset = false;
 const settings: Settings = { quality: 2, sound: 0.7, music: 0.5, tutorial: true, ...JSON.parse(localStorage.getItem('flutwerk') ?? '{}') };
 
 // ── Verbindung zur Simulation ─────────────────────────────────────
@@ -50,8 +57,8 @@ worker.onmessage = ev => {
 worker.onerror = e => { console.error('worker', e.message); ui.toast('Die Simulation konnte nicht starten', 'warn'); };
 setInterval(() => running && send({ m: 'problems' }), 2500); setInterval(() => { if (running && opt && ui.speed) save(opt.name, true); }, 180000);
 
-function apply() { localStorage.setItem('flutwerk', JSON.stringify(settings)); renderer.setPixelRatio([0.8, Math.min(devicePixelRatio, 1.25), Math.min(devicePixelRatio, 2)][settings.quality]); env.shadows([0, 2048, 3072][settings.quality]); sound.vol = { all: settings.sound, music: settings.music }; sound.apply(); resize(); }
-function resize() { renderer.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / Math.max(1, innerHeight); cam.updateProjectionMatrix(); }
+function apply() { localStorage.setItem('flutwerk', JSON.stringify(settings)); renderer.setPixelRatio([0.8, Math.min(devicePixelRatio, 1.25), Math.min(devicePixelRatio, 2)][settings.quality]); env.shadows([0, 2048, 4096][settings.quality]); env.mirrorOn = settings.quality === 2; view.setBlender(settings.quality > 0); sound.vol = { all: settings.sound, music: settings.music }; sound.apply(); resize(); }
+function resize() { renderer.setSize(innerWidth, innerHeight, false); composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / Math.max(1, innerHeight); cam.updateProjectionMatrix(); }
 window.addEventListener('resize', resize);
 
 // ── Eingabe ───────────────────────────────────────────────────────
@@ -80,11 +87,11 @@ function frame(now: number) {
   if (!ui.menuOpen) { const v = rig.d * dt * 1.1, s = Math.sin(rig.yaw), c = Math.cos(rig.yaw), r = +(keys.has('d') || keys.has('arrowright')) - +(keys.has('a') || keys.has('arrowleft')), f = +(keys.has('w') || keys.has('arrowup')) - +(keys.has('s') || keys.has('arrowdown')); rig.tx += (r * c - f * s) * v; rig.tz += (-r * s - f * c) * v; rig.tyaw += (+keys.has('q') - +keys.has('e')) * dt * 1.6; }
   if (!ui.inGame) { demo += dt; rig.tyaw = 0.5 + demo * 0.02; } const k = 1 - Math.exp(-dt * 9); rig.tx = clamp(rig.tx, -1000, 1000); rig.tz = clamp(rig.tz, -1000, 1000); rig.x += (rig.tx - rig.x) * k; rig.z += (rig.tz - rig.z) * k; rig.d += (rig.td - rig.d) * k; rig.yaw += (rig.tyaw - rig.yaw) * k; rig.pitch += (rig.tpitch - rig.pitch) * k;
   const T = view.mirror.terrain, gy = Math.max(T.height(rig.x, rig.z), 0), cp = Math.cos(rig.pitch); focus.set(rig.x, gy, rig.z); cam.position.set(rig.x + Math.sin(rig.yaw) * cp * rig.d, gy + Math.sin(rig.pitch) * rig.d, rig.z + Math.cos(rig.yaw) * cp * rig.d); cam.position.y = Math.max(cam.position.y, T.height(cam.position.x, cam.position.z) + 6, 5); cam.near = clamp(rig.d * 0.02, 1, 20); cam.updateProjectionMatrix(); cam.lookAt(focus);
-  const hour = ((tick + (ui.speed && running ? ((now - tickAt) / 1000) * 10 * ui.speed : 0)) / 50) % 24; env.update(dt, hour, stats?.level ?? 0, stats?.weather ?? 'klar', focus, rig.d, cam.position); view.update(dt, [], !running); tools.draw(); sound.update(clamp(1 - rig.d / 900, 0, 1), U.wetness.value, U.night.value); renderer.render(scene, cam);
+  const hour = ((tick + (ui.speed && running ? ((now - tickAt) / 1000) * 10 * ui.speed : 0)) / 50) % 24; env.update(dt, hour, stats?.level ?? 0, stats?.weather ?? 'klar', focus, rig.d, cam.position); view.update(dt, [], !running); view.life.update(dt, { hour, weather: stats?.weather ?? 'klar', speed: !ui.inGame ? 1 : running ? ui.speed : 0, x: rig.x, z: rig.z, dist: rig.d, ferries: view.ferries() }); tools.draw(); sound.update(clamp(1 - rig.d / 900, 0, 1), U.wetness.value, U.night.value); renderer.info.reset(); env.reflect(renderer, scene, now, settings.quality ? 700 : 4000); env.mirror(renderer, scene, cam, [view.ghost, view.lineGroup, view.life.wake]); if (settings.quality) { const n = U.night.value; bloom.strength = 0.16 + n * 0.28; bloom.threshold = 1.7 - n * 1.0; composer.render(); } else renderer.render(scene, cam);
 }
 apply(); send({ m: 'new', opt: { name: 'Titel', seed: 42, kind: 'delta', money: 1, sandbox: true } });
 // Titelbild: Landschaft hinter dem Menü zeigen, ohne ein Spiel zu starten
 const started = ui.started.bind(ui); let title = true; ui.started = o => { if (title) { title = false; ui.inGame = false; send({ m: 'speed', v: 1 }); ui.menu(); Object.assign(rig, { x: 0, z: 40, tx: 0, tz: 40, d: 620, td: 620, pitch: 0.42, tpitch: 0.42 }); } else started(o); };
 requestAnimationFrame(frame);
-if (import.meta.env.DEV) (window as any).fw = { rig, view, ui, send, tools, renderer, stats: () => stats, info: () => ({ fps: Math.round(fps), simMs, calls: renderer.info.render.calls, tris: renderer.info.render.triangles }) };
+if (import.meta.env.DEV || location.search === '?test') (window as any).fw = { rig, view, ui, send, tools, renderer, stats: () => stats, info: () => ({ fps: Math.round(fps), simMs, calls: renderer.info.render.calls, tris: renderer.info.render.triangles }) };
 export type { Slot };

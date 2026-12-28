@@ -20,6 +20,7 @@ class Heap { k: number[] = []; v: number[] = [];
 export class Traffic {
   cars: Car[] = []; ships: Ship[] = []; load = new Map<number, number>(); slow = new Map<number, number>(); max = 2000;
   private next = 1; private buckets = new Map<number, Car[]>(); private stamp = new Map<number, number>(); private arms = new Map<number, Map<number, number>>(); time = 0; private sea = new Map<string, number[] | null>();
+  weatherSpeed = 1;
   flooded: (e: number) => boolean = () => false; onFire: (b: number) => void = () => {}; arrived = 0; lost = 0;
   constructor(public c: City) {}
   reset() { this.arms.clear(); this.cars = this.cars.filter(k => k.legs.every(l => this.c.edges.has(l.e))); }
@@ -97,7 +98,7 @@ export class Traffic {
     this.release(); for (const b of this.buckets.values()) if (b.length > 1) b.sort((p, q) => q.u - p.u);
     const dead = new Set<Car>();
     const drive = (k: Car, lead: Car | null) => {
-      const l = k.legs[k.i], cv = c.curves.get(l.e)!, last = k.i === k.legs.length - 1; let want = ROADS[c.edges.get(l.e)!.type].speed * (k.kind === 1 || k.kind === 3 ? 0.82 : 1) * (this.flooded(l.e) ? 0.3 : 1);
+      const l = k.legs[k.i], cv = c.curves.get(l.e)!, last = k.i === k.legs.length - 1; let want = this.weatherSpeed * ROADS[c.edges.get(l.e)!.type].speed * (k.kind === 1 || k.kind === 3 ? 0.82 : 1) * (this.flooded(l.e) ? 0.3 : 1);
       if (k.wait > 0) { k.wait -= dt; k.v = 0; return; }
       if (lead) want = Math.min(want, Math.max(0, (lead.u - k.u - (LEN[k.kind] + LEN[lead.kind]) / 2 - 2) * 1.1 + lead.v * 0.4));
       const n = this.endNode(l), r = Math.min(c.nodeR.get(n)!, cv.len * 0.45), end = last ? k.goal : cv.len - r, d = end - k.u;
@@ -140,6 +141,7 @@ export class Traffic {
     }
     for (const m of [this.load, this.slow]) for (const id of m.keys()) if (!this.c.edges.has(id)) m.delete(id);
     for (const l of this.c.lines.values()) {
+      if (l.kind === 'faehre' && l.stops.some(s => s.b && !this.c.buildings.has(s.b))) { l.ok = false; this.ships = this.ships.filter(s => s.line !== l.id); continue; } // Anleger abgerissen
       if (l.kind === 'faehre') { const have = this.ships.filter(s => s.line === l.id).length; for (let i = have; i < l.cars; i++) this.launch(l, i); if (have > l.cars) this.ships.splice(this.ships.findIndex(s => s.line === l.id), 1); continue; }
       const mine = this.cars.filter(k => k.line === l.id); if (mine.length > l.cars) this.cars.splice(this.cars.indexOf(mine[0]), 1);
       else if (mine.length < l.cars) { const i = mine.length ? Math.floor((mine.length / l.cars) * l.stops.length) : 0, a = l.stops[i], j = (i + 1) % l.stops.length, b = l.stops[j]; l.ok = !!this.spawn(l.kind === 'bus' ? KIND.bus : KIND.tram, a.edge, a.s, b.edge, b.s, { line: l.id, stop: j }); }

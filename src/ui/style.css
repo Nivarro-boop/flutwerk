@@ -1,60 +1,101 @@
 :root {
-  --tief: #0f2a33; --tief2: #173a45; --rand: #2b5562; --kreide: #f3ecdc; --matt: #a9bfc0; --boje: #f0562f; --gras: #57b394; --messing: #e6b54a; --rot: #ff7a5c;
-  font: 14px/1.4 Bahnschrift, 'DIN Alternate', 'Segoe UI', sans-serif; color: var(--kreide); color-scheme: dark; accent-color: var(--boje);
+  --tief: #0b1d24;       /* Haupt-Hintergrund */
+  --tief2: #142c36;      /* Panels */
+  --rand: #2e6a7a;       /* Rahmen */
+  --kreide: #eef5f7;     /* Haupttext */
+  --matt: #8fb0b6;       /* Sekundärtext */
+  --boje: #ff6b35;       /* Primär-Akzent (Orange) */
+  --gras: #57b394;       /* Gut / Grün */
+  --messing: #e6b54a;    /* Gold / Warnung */
+  --rot: #ff5f56;        /* Schlecht / Rot */
+  --dunkel: #0a161c;
+
+  /* Zone-Farben (wie Cities: Skylines) */
+  --zoneR: #6fbf73;
+  --zoneC: #4f9bd9;
+  --zoneI: #e0a83c;
+  --zoneO: #a583d6;
+
+  /* Panel-Farben */
+  --panelGeld: #1a4a3a;
+  --panelStadt: #2a3a4a;
+  --panelLinien: #3a2a4a;
+  --panelWarum: #4a2a2a;
+
+  font: 14px/1.4 'Bahnschrift', 'DIN Alternate', 'Segoe UI', sans-serif; color: var(--kreide); color-scheme: dark; accent-color: var(--boje);
 }
 * { box-sizing: border-box; margin: 0; }
-body { overflow: hidden; background: #0f2a33; user-select: none; }
+body { overflow: hidden; background: var(--tief); user-select: none; }
 #welt { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: 0; }
 #ui { position: fixed; inset: 0; pointer-events: none; }
 #ui > *, .fenster, .dock > * { pointer-events: auto; }
 button, input, select { font: inherit; color: inherit; }
-button { background: var(--tief2); border: 1px solid transparent; border-radius: 4px; padding: 7px 12px; cursor: pointer; }
-button:hover { background: #22505d; } button:active { transform: translateY(1px); } button:disabled { opacity: .45; cursor: default; }
+button { background: var(--tief2); border: 1px solid var(--rand); border-radius: 6px; padding: 7px 12px; cursor: pointer; }
+button:hover { background: #1e4452; } button:active { transform: translateY(1px); } button:disabled { opacity: .45; cursor: default; }
 :focus-visible { outline: 2px solid var(--messing); outline-offset: 2px; }
-button.an { background: var(--kreide); color: var(--tief); } button.haupt { background: var(--boje); color: #200b04; } button.haupt:hover { background: #ff7450; }
+button.an { background: var(--kreide); color: var(--tief); } button.haupt { background: var(--boje); color: #200b04; } button.haupt:hover { background: #ff8461; }
 .num { font-variant-numeric: tabular-nums; } .gut { color: var(--gras); } .schlecht { color: var(--rot); } .leise { color: var(--matt); }
 .versteckt { display: none !important; }
 
-.leiste { position: absolute; top: 0; left: 0; right: 0; height: 52px; display: flex; align-items: stretch; background: var(--tief); }
-.stadt { padding: 7px 18px 0 16px; min-width: 190px; position: relative; } .stadt b { font-size: 17px; font-weight: 600; display: block; line-height: 1.15; white-space: nowrap; } .stadt span { font-size: 12px; color: var(--matt); }
-.stadt i { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--messing); }
-.wert { padding: 7px 14px 0; background: none; border-radius: 0; border: 0; text-align: left; min-width: 92px; line-height: 1.2; } .wert small { display: block; font-size: 12px; color: var(--matt); } .wert b { font-size: 17px; font-weight: 600; white-space: nowrap; }
-.wert em { font-style: normal; font-size: 12px; margin-left: 5px; }
-.bedarf { display: flex; gap: 5px; align-items: flex-end; padding: 8px 14px; } .bedarf div { width: 13px; height: 36px; background: var(--tief2); position: relative; border-radius: 2px; overflow: hidden; } .bedarf i { position: absolute; bottom: 0; left: 0; right: 0; transition: height .5s; }
-.zeit { margin-left: auto; display: flex; align-items: center; gap: 4px; padding: 0 10px; } .zeit div { margin-right: 10px; text-align: right; line-height: 1.2; } .zeit small { display: block; font-size: 12px; color: var(--matt); } .zeit b { font-size: 17px; font-weight: 600; } .zeit button { min-width: 36px; padding: 7px 9px; }
+/* Kopfleiste */
+.leiste { position: absolute; top: 0; left: 0; right: 0; height: 60px; display: flex; align-items: stretch; background: linear-gradient(180deg, var(--tief), var(--tief2)); border-bottom: 1px solid var(--rand); }
+.stadt { padding: 9px 16px 0 14px; min-width: 200px; position: relative; } .stadt b { font-size: 19px; font-weight: 700; display: block; line-height: 1.15; white-space: nowrap; letter-spacing: .02em; } .stadt span { font-size: 12px; color: var(--matt); }
+.stadt i { position: absolute; left: 0; bottom: 0; height: 4px; background: var(--boje); border-radius: 2px 2px 0 0; }
+.wert { padding: 9px 14px 0; background: none; border: 0; border-radius: 0; text-align: left; min-width: 104px; line-height: 1.2; } .wert small { display: block; font-size: 12px; color: var(--matt); } .wert b { font-size: 18px; font-weight: 700; white-space: nowrap; }
+.wert em { font-style: normal; font-size: 12px; margin-left: 6px; color: var(--matt); }
+.bedarf { display: flex; gap: 6px; align-items: flex-end; padding: 10px 16px; } .bedarf div { width: 14px; height: 40px; background: var(--tief2); position: relative; border-radius: 3px; overflow: hidden; border: 1px solid var(--rand); } .bedarf i { position: absolute; bottom: 0; left: 0; right: 0; transition: height .5s; }
+.zeit { margin-left: auto; display: flex; align-items: center; gap: 6px; padding: 0 14px; } .zeit div { margin-right: 10px; text-align: right; line-height: 1.2; } .zeit small { display: block; font-size: 12px; color: var(--matt); } .zeit b { font-size: 18px; font-weight: 700; } .zeit button { min-width: 42px; padding: 7px 10px; border-radius: 6px; }
 
-.pegel { position: absolute; left: 0; top: 64px; width: 196px; background: var(--tief); padding: 10px 12px 10px 14px; border-radius: 0 6px 6px 0; }
-.pegel header { display: flex; justify-content: space-between; align-items: baseline; } .pegel header b { font-size: 21px; font-weight: 600; } .pegel svg { display: block; width: 100%; height: 74px; margin-top: 4px; } .pegel p { font-size: 12px; color: var(--matt); margin-top: 4px; }
-.pegel.alarm { background: #6d2212; } .pegel.alarm p { color: var(--kreide); }
+/* Pegel */
+.pegel { position: absolute; left: 0; top: 72px; width: 210px; background: var(--tief); padding: 12px 14px; border-radius: 0 8px 8px 0; border-right: 1px solid var(--rand); border-bottom: 1px solid var(--rand); }
+.pegel header { display: flex; justify-content: space-between; align-items: baseline; } .pegel header b { font-size: 22px; font-weight: 700; } .pegel svg { display: block; width: 100%; height: 74px; margin-top: 6px; } .pegel p { font-size: 12px; color: var(--matt); margin-top: 5px; }
+.pegel.alarm { background: #4a1818; border-color: var(--rot); } .pegel.alarm p { color: var(--kreide); }
 
-.auftrag { position: absolute; left: 0; top: 232px; width: 196px; display: grid; gap: 1px; } .auftrag div { background: rgba(15,42,51,.9); padding: 7px 12px 8px 14px; font-size: 13px; position: relative; } .auftrag div:first-child { border-radius: 0 6px 0 0; } .auftrag div:last-child { border-radius: 0 0 6px 0; } .auftrag small { color: var(--matt); display: flex; justify-content: space-between; font-size: 12px; } .auftrag i { position: absolute; left: 0; bottom: 0; height: 2px; background: var(--gras); }
+/* Aufgaben */
+.auftrag { position: absolute; left: 0; top: 300px; width: 210px; display: grid; gap: 1px; } .auftrag div { background: rgba(11,29,36,.92); padding: 8px 12px 9px 14px; font-size: 13px; position: relative; border-left: 3px solid var(--gras); } .auftrag div:first-child { border-radius: 0 8px 0 0; } .auftrag div:last-child { border-radius: 0 0 8px 0; } .auftrag small { color: var(--matt); display: flex; justify-content: space-between; font-size: 12px; } .auftrag i { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--gras); }
 
+/* Dock (Bauleiste unten) */
 .dock { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); width: max-content; display: flex; flex-direction: column; align-items: center; max-width: 100vw; }
-.karten { display: flex; gap: 6px; padding: 8px; background: rgba(15,42,51,.94); border-radius: 8px 8px 0 0; overflow-x: auto; max-width: min(1080px, 96vw); scrollbar-width: thin; scrollbar-color: var(--rand) transparent; }
-.karte { width: 128px; flex: none; text-align: left; padding: 8px 9px; display: flex; flex-direction: column; gap: 2px; line-height: 1.25; } .karte b { font-weight: 600; font-size: 14px; } .karte small { font-size: 12px; color: var(--matt); flex: 1; } .karte.an small { color: #44626a; } .karte span { font-size: 12px; } .karte .farbe { height: 4px; border-radius: 2px; margin-bottom: 4px; }
-.gruppen { display: flex; background: var(--tief); padding: 6px; gap: 4px; border-radius: 8px 8px 0 0; } .karten + .gruppen { border-radius: 0; }
-.gruppen button { background: none; padding: 8px 13px; white-space: nowrap; } .gruppen button:hover { background: var(--tief2); } .gruppen button.an { background: var(--boje); color: #200b04; }
-.tipp { position: absolute; bottom: 176px; left: 50%; transform: translateX(-50%); background: var(--kreide); color: var(--tief); padding: 6px 13px; border-radius: 4px; pointer-events: none !important; white-space: nowrap; } .tipp.nein { background: var(--boje); color: #200b04; }
+.karten { display: flex; gap: 7px; padding: 10px; background: rgba(11,29,36,.96); border-radius: 10px 10px 0 0; overflow-x: auto; max-width: min(1160px, 96vw); scrollbar-width: thin; scrollbar-color: var(--rand) transparent; border-bottom: 1px solid var(--rand); }
+.karte { width: 134px; flex: none; text-align: left; padding: 9px 10px; display: flex; flex-direction: column; gap: 3px; line-height: 1.25; border-radius: 8px; border: 1px solid transparent; }
+.karte { background: var(--tief2); } .karte:hover { background: #1e4452; border-color: var(--rand); }
+.karte b { font-weight: 700; font-size: 14px; display: flex; align-items: center; gap: 6px; } .karte small { font-size: 11.5px; color: var(--matt); flex: 1; line-height: 1.3; } .karte.an small { color: #44626a; } .karte span { font-size: 11.5px; } .karte .farbe { height: 4px; border-radius: 2px; margin-bottom: 5px; border: 1px solid rgba(255,255,255,.12); }
+.karte.an { background: var(--kreide); color: var(--tief); border-color: var(--kreide); } .karte.an b { color: var(--tief); } .karte.an small { color: #254047; }
+.karte[disabled] { opacity: .5; filter: grayscale(.6); }
 
-.rechts { position: absolute; right: 12px; top: 64px; display: flex; gap: 4px; } .rechts button { background: var(--tief); } .rechts button.an { background: var(--kreide); } .rechts .zahl { background: var(--boje); color: #200b04; border-radius: 9px; padding: 0 6px; font-size: 12px; margin-left: 6px; }
-.fenster { position: absolute; right: 12px; top: 108px; width: 344px; max-height: calc(100vh - 270px); overflow: auto; background: var(--tief); border-radius: 6px; padding: 14px 16px 16px; scrollbar-width: thin; scrollbar-color: var(--rand) transparent; }
-.fenster h2 { font-size: 18px; font-weight: 600; margin-bottom: 8px; padding-right: 32px; } .fenster h3 { font-size: 14px; font-weight: 600; margin: 14px 0 6px; } .fenster .zu { position: absolute; right: 8px; top: 8px; background: none; padding: 4px 10px; }
-.zeile { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0; align-items: center; } .zeile + .zeile { border-top: 1px solid var(--tief2); } .zeile input[type=range] { width: 130px; } .summe { font-weight: 600; font-size: 15px; }
-.warum { padding: 10px 0; border-top: 1px solid var(--tief2); } .warum b { font-weight: 600; display: block; } .warum p { font-size: 13px; } .warum p + p { color: var(--messing); } .warum button { margin-top: 6px; padding: 4px 10px; font-size: 13px; }
-.schalter { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 7px 0; border-top: 1px solid var(--tief2); cursor: pointer; } .schalter small { grid-column: 1 / -1; color: var(--matt); font-size: 12px; } .raster { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
-.balken { height: 6px; background: var(--tief2); border-radius: 3px; overflow: hidden; margin: 4px 0 8px; } .balken i { display: block; height: 100%; }
+.gruppen { display: flex; background: var(--tief); padding: 7px; gap: 5px; border-radius: 0 0 10px 10px; border-top: 1px solid var(--rand); border-left: 1px solid var(--rand); border-right: 1px solid var(--rand); } .karten + .gruppen { border-radius: 0 0 10px 10px; }
+.gruppen button { background: var(--tief2); border: 1px solid var(--rand); padding: 9px 14px; white-space: nowrap; border-radius: 6px; } .gruppen button:hover { background: #1e4452; } .gruppen button.an { background: var(--boje); color: #200b04; border-color: var(--boje); }
+.gruppen button.an:hover { background: #ff8461; }
+
+/* Tooltip */
+.tipp { position: absolute; bottom: 192px; left: 50%; transform: translateX(-50%); background: var(--kreide); color: var(--tief); padding: 7px 14px; border-radius: 6px; pointer-events: none !important; white-space: nowrap; font-weight: 600; box-shadow: 0 4px 12px rgba(0,0,0,.35); } .tipp.nein { background: var(--boje); color: #200b04; }
+
+/* Rechte Buttons (Warum, Ansichten, Linien, Finanzen, Stadt) */
+.rechts { position: absolute; right: 12px; top: 72px; display: flex; flex-direction: column; gap: 6px; } .rechts button { background: var(--tief2); border: 1px solid var(--rand); padding: 9px 13px; border-radius: 7px; min-width: 110px; text-align: left; display: flex; align-items: center; gap: 8px; } .rechts button:hover { background: #1e4452; } .rechts button.an { background: var(--kreide); color: var(--tief); border-color: var(--kreide); }
+.rechts .zahl { background: var(--boje); color: #200b04; border-radius: 10px; padding: 0 7px; font-size: 12px; margin-left: auto; }
+
+/* Fenster rechts */
+.fenster { position: absolute; right: 12px; top: 180px; width: 360px; max-height: calc(100vh - 300px); overflow: auto; background: var(--tief2); border: 1px solid var(--rand); border-radius: 10px; padding: 16px 18px 18px; scrollbar-width: thin; scrollbar-color: var(--rand) transparent; box-shadow: 0 8px 24px rgba(0,0,0,.45); }
+.fenster h2 { font-size: 20px; font-weight: 700; margin-bottom: 10px; padding-right: 34px; letter-spacing: .01em; } .fenster h3 { font-size: 14px; font-weight: 700; margin: 14px 0 7px; color: var(--messing); }
+.fenster .zu { position: absolute; right: 10px; top: 10px; background: none; border: 1px solid var(--rand); padding: 5px 10px; border-radius: 5px; color: var(--matt); } .fenster .zu:hover { background: #1e4452; color: var(--kreide); }
+.zeile { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; align-items: center; } .zeile + .zeile { border-top: 1px solid var(--tief); } .zeile input[type=range] { width: 130px; } .summe { font-weight: 700; font-size: 15px; }
+.warum { padding: 10px 0; border-top: 1px solid var(--tief); } .warum b { font-weight: 700; display: block; color: var(--kreide); } .warum p { font-size: 12.5px; } .warum p + p { color: var(--messing); } .warum button { margin-top: 6px; padding: 5px 11px; font-size: 12.5px; }
+.schalter { display: grid; grid-template-columns: 1fr auto; gap: 3px 10px; padding: 8px 0; border-top: 1px solid var(--tief); cursor: pointer; } .schalter small { grid-column: 1 / -1; color: var(--matt); font-size: 12px; } .raster { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.balken { height: 7px; background: var(--tief); border-radius: 4px; overflow: hidden; margin: 5px 0 9px; border: 1px solid var(--rand); } .balken i { display: block; height: 100%; }
 .verlauf { width: 100%; height: 80px; display: block; }
 
-.meldungen { position: absolute; right: 12px; bottom: 60px; width: 300px; display: flex; flex-direction: column; gap: 4px; align-items: flex-end; pointer-events: none !important; } .meldungen button { pointer-events: auto; text-align: left; background: var(--tief); border-radius: 4px; padding: 8px 12px; font-size: 13px; animation: rein .25s; } .meldungen .gut { background: #1c5a49; color: var(--kreide); } .meldungen .warn { background: #7a2714; }
-@keyframes rein { from { opacity: 0; transform: translateX(20px); } }
+/* Meldungen */
+.meldungen { position: absolute; right: 12px; bottom: 72px; width: 320px; display: flex; flex-direction: column; gap: 6px; align-items: flex-end; pointer-events: none !important; } .meldungen button { pointer-events: auto; text-align: left; background: var(--tief2); border: 1px solid var(--rand); border-radius: 6px; padding: 9px 12px; font-size: 13px; animation: rein .25s; box-shadow: 0 4px 10px rgba(0,0,0,.35); } .meldungen .gut { background: #1c5a49; color: var(--kreide); border-color: var(--gras); } .meldungen .warn { background: #4a221c; color: var(--kreide); border-color: var(--rot); } .meldungen button:hover { filter: brightness(1.12); }
+@keyframes rein { from { opacity: 0; transform: translateX(22px); } }
 
-.menue { position: absolute; inset: 0; display: grid; grid-template-columns: minmax(330px, 420px) 1fr; background: linear-gradient(90deg, rgba(10,30,37,.96) 0, rgba(10,30,37,.86) 420px, rgba(10,30,37,.12) 780px); overflow: auto; }
-.menue nav { padding: 9vh 0 30px 56px; display: flex; flex-direction: column; align-items: stretch; gap: 6px; } .menue h1 { font-size: 66px; font-weight: 700; line-height: .95; letter-spacing: -.02em; } .menue h1 + p { color: var(--matt); margin: 8px 0 30px; font-size: 16px; } .menue nav button { font-size: 17px; text-align: left; padding: 11px 16px; } .menue nav button.an { background: var(--kreide); }
-.menue section { padding: 9vh 40px 30px; max-width: 640px; } .menue section > div { background: rgba(15,42,51,.95); border-radius: 6px; padding: 20px 22px; } .menue h2 { font-size: 22px; font-weight: 600; margin-bottom: 12px; }
-.feld { display: grid; grid-template-columns: 130px 1fr; gap: 10px; align-items: center; margin: 9px 0; } .feld input:not([type=range]):not([type=checkbox]), .feld select { background: var(--tief2); border: 1px solid var(--rand); border-radius: 4px; padding: 7px 10px; width: 100%; } .feld input[type=checkbox] { justify-self: start; width: 18px; height: 18px; }
-.eintrag { display: grid; grid-template-columns: 1fr auto; gap: 2px 14px; padding: 11px 0; border-top: 1px solid var(--rand); align-items: center; } .eintrag b { font-weight: 600; font-size: 16px; } .eintrag p { grid-column: 1; font-size: 13px; color: var(--matt); } .eintrag div { grid-row: 1 / span 2; grid-column: 2; display: flex; gap: 4px; }
-.lehre { position: absolute; left: 212px; top: 64px; width: 300px; background: var(--kreide); color: var(--tief); padding: 13px 16px; border-radius: 6px; } .lehre b { font-weight: 600; font-size: 16px; } .lehre p { margin: 4px 0 10px; } .lehre button { background: var(--tief); color: var(--kreide); padding: 5px 12px; } .lehre button + button { background: none; color: #44626a; }
-.ende { position: absolute; inset: 0; display: grid; place-content: center; background: rgba(10,30,37,.72); text-align: center; gap: 12px; } .ende h2 { font-size: 40px; font-weight: 700; } .ende div { display: flex; gap: 8px; justify-content: center; }
-@media (max-width: 1180px) { .wert { min-width: 0; padding-inline: 9px; } .wert em { display: none; } .stadt { min-width: 150px; } }
-@media (max-width: 860px) { .wert.neben, .bedarf, .auftrag { display: none; } .menue { grid-template-columns: 1fr; background: rgba(10,30,37,.92); } .menue nav { padding: 30px 20px 0; } .menue section { padding: 16px 20px; } .leiste { overflow-x: auto; } .gruppen button { padding: 8px; } }
+/* Menü */
+.menue { position: absolute; inset: 0; display: grid; grid-template-columns: minmax(340px, 440px) 1fr; background: linear-gradient(90deg, rgba(8,20,26,.98) 0, rgba(8,20,26,.88) 440px, rgba(8,20,26,.1) 820px); overflow: auto; }
+.menue nav { padding: 10vh 0 34px 56px; display: flex; flex-direction: column; align-items: stretch; gap: 7px; } .menue h1 { font-size: 64px; font-weight: 800; line-height: .92; letter-spacing: -.02em; color: var(--kreide); } .menue h1 + p { color: var(--matt); margin: 8px 0 34px; font-size: 16px; } .menue nav button { font-size: 17px; text-align: left; padding: 12px 18px; border-radius: 8px; border: 1px solid transparent; } .menue nav button:hover { background: rgba(255,255,255,.06); border-color: var(--rand); } .menue nav button.an { background: var(--kreide); color: var(--tief); border-color: var(--kreide); }
+.menue section { padding: 10vh 44px 34px; max-width: 660px; } .menue section > div { background: rgba(11,29,36,.94); border: 1px solid var(--rand); border-radius: 8px; padding: 22px 24px; } .menue h2 { font-size: 22px; font-weight: 700; margin-bottom: 12px; color: var(--kreide); }
+.feld { display: grid; grid-template-columns: 150px 1fr; gap: 12px; align-items: center; margin: 10px 0; } .feld input:not([type=range]):not([type=checkbox]), .feld select { background: var(--tief); border: 1px solid var(--rand); border-radius: 6px; padding: 8px 11px; width: 100%; color: var(--kreide); } .feld input:focus { border-color: var(--boje); outline: none; } .feld input[type=checkbox] { justify-self: start; width: 19px; height: 19px; accent-color: var(--boje); }
+.eintrag { display: grid; grid-template-columns: 1fr auto; gap: 3px 16px; padding: 12px 0; border-top: 1px solid var(--rand); align-items: center; } .eintrag b { font-weight: 700; font-size: 16px; color: var(--kreide); } .eintrag p { grid-column: 1; font-size: 13px; color: var(--matt); } .eintrag div { grid-row: 1 / span 2; grid-column: 2; display: flex; gap: 5px; }
+.lehre { position: absolute; left: 220px; top: 72px; width: 320px; background: var(--kreide); color: var(--tief); padding: 14px 18px; border-radius: 8px; box-shadow: 0 6px 16px rgba(0,0,0,.35); } .lehre b { font-weight: 700; font-size: 17px; } .lehre p { margin: 5px 0 11px; } .lehre button { background: var(--tief); color: var(--kreide); padding: 6px 13px; border-radius: 5px; border: 1px solid var(--rand); } .lehre button + button { background: none; color: #44626a; border: 1px solid var(--rand); }
+.ende { position: absolute; inset: 0; display: grid; place-content: center; background: rgba(8,20,26,.8); text-align: center; gap: 14px; } .ende h2 { font-size: 42px; font-weight: 800; color: var(--kreide); } .ende div { display: flex; gap: 10px; justify-content: center; }
+@media (max-width: 1240px) { .wert { min-width: 0; padding-inline: 10px; } .wert em { display: none; } .stadt { min-width: 160px; } }
+@media (max-width: 900px) { .wert.neben, .bedarf, .auftrag { display: none; } .menue { grid-template-columns: 1fr; background: rgba(8,20,26,.95); } .menue nav { padding: 32px 22px 0; } .menue section { padding: 18px 22px; } .leiste { overflow-x: auto; } .gruppen button { padding: 9px; } .rechts { top: 72px; right: 8px; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }

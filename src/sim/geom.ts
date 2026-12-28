@@ -81,8 +81,7 @@ export function sampleCurve(t: Terrain, a: P, c: P, b: P, type: RoadType): Curve
   }
   const ya = nodeY(t, a.x, a.z), yb = nodeY(t, b.x, b.z), st = len / (n - 1), lift = ROADS[type].dike ?? 0;
   const spans: Curve['spans'] = [];
-  let error: string | undefined;
-  // Die Deichstraße bleibt ein Erddamm. Alle anderen Querungen brauchen zwei trockene Widerlager.
+  // Deichstraße bleibt Erddamm; jede andere Querung bekommt automatisch eine Brücke – ohne Fehler und ohne Raster-Sprung.
   if (!lift) {
     for (let i = 0; i < n; i++) if (wet[i]) {
       const first = i;
@@ -93,26 +92,27 @@ export function sampleCurve(t: Terrain, a: P, c: P, b: P, type: RoadType): Curve
       else spans.push({ start, end });
     }
     bridge = spans.length > 0;
-    if (wet[0] || wet[n - 1]) error = 'Brücke von Land zu Land ziehen';
   }
   for (let i = 0; i < n; i++) y[i] = g[i] + Math.min(lift, i * st * 0.16, (n - i - 1) * st * 0.16);
   if (bridge) {
-    const grade = type === 'schnell' ? 0.055 : 0.08;
-    for (const {start,end} of spans) {
-      // Ebene Durchfahrt auch bei Flut. Die höchste Uferkante bestimmt die Höhe.
-      let deck = BRIDGE_Y + 0.65;
-      for (let j = start; j <= end; j++) deck = Math.max(deck, g[j]);
-      for (let j = start; j <= end; j++) y[j] = deck;
+    const grade = type === 'schnell' ? 0.06 : 0.09, deckMin = BRIDGE_Y + 0.4;
+    // Deck folgt dem höchsten Ufer, steigt aber sanft aus dem Gelände heraus (30 m Übergang).
+    for (let i = 0; i < n; i++) for (const { start, end } of spans) {
+      if (i >= start && i <= end) y[i] = Math.max(y[i], deckMin, g[i] + 0.55);
+      else { const dEnd = (i < start ? start - i : i - end) * st, f = clamp(1 - dEnd / 30, 0, 1), s = f * f * (3 - 2 * f); if (s > 0) y[i] = Math.max(y[i], lerp(y[i], deckMin, s)); }
     }
-    // Beide Richtungen begrenzen die Rampensteigung. Ausrundung glättet die Kuppen.
-    for (let j = 1; j < n; j++) y[j] = Math.max(y[j], y[j-1] - grade * st);
-    for (let j = n-2; j >= 0; j--) y[j] = Math.max(y[j], y[j+1] - grade * st);
-    const rawY = y.slice();
-    for (let j = 2; j < n-2; j++) y[j] = Math.max(g[j], (rawY[j-2]+2*rawY[j-1]+3*rawY[j]+2*rawY[j+1]+rawY[j+2])/9);
-    if (!error && (y[0] > g[0]+0.08 || y[n-1] > g[n-1]+0.08)) error = 'Brückenrampe zu kurz – weiter im Inland ansetzen';
+    for (let pass = 0; pass < 2; pass++) {
+      for (let j = 1; j < n; j++) y[j] = Math.max(y[j], y[j - 1] - grade * st);
+      for (let j = n - 2; j >= 0; j--) y[j] = Math.max(y[j], y[j + 1] - grade * st);
+    }
+    for (let p = 0; p < 2; p++) { const rawY = y.slice(); for (let j = 1; j < n - 1; j++) y[j] = Math.max(g[j] + 0.15, (rawY[j - 1] + 2 * rawY[j] + rawY[j + 1]) / 4); }
+    // Enden weich an die Knotenhöhen angleichen statt harter Kante.
+    const blend = Math.min(n - 1, Math.max(2, Math.round(18 / st)));
+    for (let j = 0; j < blend; j++) { const f = j / blend, s = f * f * (3 - 2 * f); y[j] = lerp(ya, y[j], s); }
+    for (let j = 0; j < blend; j++) { const i = n - 1 - j, f = j / blend, s = f * f * (3 - 2 * f); y[i] = lerp(yb, y[i], s); }
   }
   y[0] = ya; y[n - 1] = yb;
-  return { n, len, x, y, z, bridge, spans, error };
+  return { n, len, x, y, z, bridge, spans };
 }
 export function curveAt(c: Curve, s: number) {
   const f = clamp(s / c.len, 0, 1) * (c.n - 1), i = Math.min(c.n - 2, Math.floor(f)), k = f - i;

@@ -7,6 +7,14 @@ export const STAGES = [
   { name: 'Gezeitenmetropole', pop: 40000, reward: 300000 },
 ];
 
+/** Meilensteine nach Einwohnerzahl: feiner gestaffelt als die Stadtstufen, jede mit Prämie (Zahlung nur außerhalb der Sandbox). */
+export const MILESTONES = [
+  { pop: 250, name: 'Erste Siedler', reward: 3000 }, { pop: 750, name: 'Aufschwung', reward: 8000 },
+  { pop: 1500, name: 'Wachstum', reward: 15000 }, { pop: 3000, name: 'Aufstrebende Stadt', reward: 30000 },
+  { pop: 6000, name: 'Stolz der Region', reward: 55000 }, { pop: 10000, name: 'Metropolenluft', reward: 100000 },
+  { pop: 18000, name: 'Glanzlichter', reward: 160000 }, { pop: 30000, name: 'Tidenmetropole', reward: 260000 },
+  { pop: 50000, name: 'Legende des Deltas', reward: 500000 },
+];
 /** Kennzahlen, auf die sich Aufträge und Szenarien beziehen. */
 export type Metric = 'pop' | 'happy' | 'money' | 'jobs' | 'stage' | 'income' | 'edu' | 'transit' | 'export' | 'parks' | 'dikes' | 'surges' | 'landmarks' | 'clean' | 'days';
 export interface Goal { m: Metric; v: number; text: string }

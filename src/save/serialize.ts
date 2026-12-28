@@ -1,9 +1,10 @@
 import { City, type Options } from '../sim/city';
 import { Sim } from '../sim/sim';
+import { MILESTONES } from '../data/progress';
 
 export const SAVE_VERSION = 1;
 export interface SaveData { v: number; opt: Options; [k: string]: any }
-const CITY = ['tick', 'nextId', 'money', 'loans', 'district', 'tax', 'budget', 'policy', 'stage', 'taskList', 'doneTasks', 'won', 'lost', 'news'] as const;
+const CITY = ['tick', 'nextId', 'money', 'loans', 'district', 'tax', 'budget', 'policy', 'stage', 'taskList', 'doneTasks', 'milestonesDone', 'won', 'lost', 'news'] as const;
 const SIM = ['demand', 'net', 'happy', 'edu', 'hist', 'surge', 'nextSurge', 'surges', 'weather', 'weatherEnd', 'ridersYesterday', 'broke', 'pop', 'unemployed', 'ledger', 'goods', 'sums'] as const;
 
 export function save(s: Sim): SaveData {
@@ -27,6 +28,6 @@ export function load(raw: SaveData, traffic = true): Sim {
   for (const h of d.homes) c.homes.set(h[0], { id: h[0], home: h[1], work: h[2], n: h[3], kids: h[4], edu: h[5], age: h[6], seed: h[7], trip: h[8], mode: h[9] });
   for (const k of CITY) if (d[k] !== undefined) c[k] = d[k];
   c.topology(); c.rand.state = d.rand;
-  const s = new Sim(c, traffic); Object.assign(s, d.sim); s.t.load = new Map(d.load); s.t.slow = new Map(d.slow); s.refresh();
+  const s = new Sim(c, traffic); Object.assign(s, d.sim); s.t.load = new Map(d.load); s.t.slow = new Map(d.slow); c.milestonesDone = Math.max(c.milestonesDone ?? 0, MILESTONES.filter(m => s.pop >= m.pop).length); s.refresh();
   return s;
 }
