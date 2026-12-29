@@ -20,7 +20,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { roh: roh-mac-applechip, dmg: Flutwerk-Mac-AppleChip-M, arch: arm64, runner: macos-15 }
+          - { roh: roh-mac-applechip, dmg: Flutwerk-Mac-AppleChip-M, arch: arm64, runner: macos-15-intel } # M-Chip-Rechner sind oft belegt, Verpacken geht auch hier
           - { roh: roh-mac-intel, dmg: Flutwerk-Mac-Intel, arch: x86_64, runner: macos-15-intel }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 40
@@ -43,6 +43,7 @@ jobs:
           hdiutil create -volname Flutwerk -srcfolder inhalt -format UDZO -ov "${{ matrix.dmg }}.dmg"
           hdiutil verify "${{ matrix.dmg }}.dmg"
       - name: Aus dem DMG starten
+        if: matrix.arch == 'x86_64' # M-Chip: siehe mac-start.yml
         run: |
           hdiutil attach "${{ matrix.dmg }}.dmg" -mountpoint /tmp/fw -nobrowse
           exe=$(ls /tmp/fw/Flutwerk.app/Contents/MacOS/* | head -1)
