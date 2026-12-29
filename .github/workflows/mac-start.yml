@@ -1,0 +1,37 @@
+# Startet das Spiel aus dem fertigen DMG im Vordergrund und fotografiert den Bildschirm.
+name: Mac-Starttest
+on:
+  workflow_dispatch:
+    inputs:
+      tag: { description: Veröffentlichung, required: true }
+      dmg: { description: Name des DMG ohne Endung, required: true }
+      runner: { description: Rechner, required: true, default: macos-15-intel }
+permissions:
+  contents: write # Entwürfe sind nur mit Schreibrecht sichtbar
+jobs:
+  start:
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - run: |
+          gh release download "${{ inputs.tag }}" -p "${{ inputs.dmg }}.dmg"
+          hdiutil attach "${{ inputs.dmg }}.dmg" -mountpoint /tmp/fw -nobrowse
+          cp -R /tmp/fw/Flutwerk.app /Applications/
+          open -n /Applications/Flutwerk.app --args -logFile "$PWD/start.log" -screen-fullscreen 0 -screen-width 1280 -screen-height 720
+          for i in $(seq 1 60); do sleep 3; grep -q FLUTWERK_READY start.log 2>/dev/null && break; done
+          for i in 1 2 3 4; do
+            open /Applications/Flutwerk.app; sleep 20; screencapture -x "bild$i.png"
+          done
+          ps aux | grep -i "[F]lutwerk.app" || echo "Prozess beendet"
+          tail -60 start.log
+          grep -q FLUTWERK_READY start.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: starttest
+          path: |
+            start.log
+            bild*.png
