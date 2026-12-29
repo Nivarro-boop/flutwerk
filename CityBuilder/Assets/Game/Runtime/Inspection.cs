@@ -107,6 +107,7 @@ namespace Flutwerk
                 }
                 if(S("page")=="new"){Main();ChooseMap();}
                 if(S("page")=="missions"){Main();Missions();}
+                if(S("page")=="options"){Main();Options();}
                 if(set.ContainsKey("ride")){BeginRide();cockpit=S("ride")=="cab";FollowVehicle(1);}
                 if(set.ContainsKey("node")&&set.ContainsKey("rule")){
                     var near=P("node").Value;
@@ -168,7 +169,7 @@ namespace Flutwerk
                         (hours.Count>0?$" hour average={hours.Average():0.0} max={hours.Max():0.0}":""));
                 }
                 if(set.ContainsKey("bench")){
-                    Application.targetFrameRate=-1;for(int j=0;j<30;j++){eye.Render();FrameTimingManager.CaptureFrameTimings();yield return null;}
+                    Application.targetFrameRate=(int)F("cap",-1);Debug.Log($"QA SPAN {part[0]} {DateTimeOffset.Now.ToUnixTimeMilliseconds()}");for(int j=0;j<30;j++){eye.Render();FrameTimingManager.CaptureFrameTimings();yield return null;}
                     int n=(int)F("bench",120);double draw=0,render=0,worst=0,sim=0,peak=0;var clock=System.Diagnostics.Stopwatch.StartNew();double last=0;
                     var timing=new FrameTiming[1];double gpu=0,main=0,thread=0;int samples=0;
                     for(int j=0;j<n;j++){

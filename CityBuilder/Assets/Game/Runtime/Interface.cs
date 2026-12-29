@@ -161,6 +161,7 @@ namespace Flutwerk
                 english=PlayerPrefs.GetInt("language",0)==1;graphics=Clamp(PlayerPrefs.GetInt("quality",2),0,3);
                 sensitivity=PlayerPrefs.GetFloat("sensitivity",1);uiScale=Clamp(PlayerPrefs.GetFloat("scale",1),.85f,1.05f);
                 volume=PlayerPrefs.GetFloat("volume",.55f);
+                frameRate=Clamp(PlayerPrefs.GetInt("framerate",60),30,100);
             }
             if(!qa)foreach(var key in PlayerPrefs.GetString("favoriteBuildings","").Split(','))if(catalog.ContainsKey(key))favorites.Add(key);
             ApplyOptions();BuildHud();Main();
@@ -171,6 +172,7 @@ namespace Flutwerk
             view.Sky.Quality(graphics);view.Quality=graphics;
             if(qa)return;
             PlayerPrefs.SetInt("language",english?1:0);PlayerPrefs.SetInt("quality",graphics);
+            PlayerPrefs.SetInt("framerate",frameRate);
             PlayerPrefs.SetFloat("sensitivity",sensitivity);PlayerPrefs.SetFloat("scale",uiScale);
             PlayerPrefs.SetFloat("volume",volume);PlayerPrefs.Save();
         }
@@ -278,6 +280,7 @@ namespace Flutwerk
             panelButtons["advice"]=bell;badge=Text(bell,"","badge");
             Btn(topRight,"",Undo,"round",L("Letzten Bauschritt zurücknehmen, auch die Zeit läuft zurück (Strg+Z)","Rewind to before the last build step (Ctrl+Z)"),"undo");
             Btn(topRight,"",()=>SetPhoto(true),"round",L("Fotomodus (F10), Bild speichern mit F12","Photo mode (F10), F12 saves an image"),"photo");
+            Btn(topRight,L("Speichern","Save"),()=>QuickSave(4),"round",L("Stadt speichern (F5), laden mit F9","Save city (F5), load with F9"),"save").name="savecity";
             Btn(topRight,L("Menü","Menu"),Main,"round",L("Menü","Menu"),"menu");
 
             Button Cell(Action act,Func<string> help,float width){

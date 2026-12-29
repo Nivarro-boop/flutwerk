@@ -44,7 +44,7 @@ namespace Flutwerk
         }
         bool benchmarking;
         IEnumerator Benchmark(){
-            benchmarking=true;menu=false;cinematic=true;Show(ui,false);
+            benchmarking=true;Application.targetFrameRate=100;menu=false;cinematic=true;Show(ui,false);
             var times=new List<float>();var old=target;float yaw=destYaw,dist=destRange;
             target=Vector3.zero;destRange=395;
             for(int i=0;i<240;i++){

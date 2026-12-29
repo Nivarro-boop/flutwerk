@@ -88,7 +88,7 @@ namespace Flutwerk
         }
         void Actions(VisualElement box,Lot b){
             var acts=Box(box,"row");acts.style.marginTop=8;
-            Btn(acts,L("Nahansicht","Close view"),()=>{Focus(b.P,Max(46,view.Library[view.ModelOf(b)].bounds.max.y*1.7f));destPitch=22;},"grow","","view");
+            Btn(acts,L("Nahansicht","Close view"),()=>{Focus(b.P,b.Built?Max(46,view.Library[view.ModelOf(b)].bounds.max.y*1.7f):46);destPitch=22;},"grow","","view");
             Btn(acts,L("Abreißen","Demolish"),()=>{Execute(()=>City.Remove(b.P));Select(null);},"danger grow","","remove");
         }
         void RoadDetails(VisualElement box,Road r){

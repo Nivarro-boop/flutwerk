@@ -20,6 +20,7 @@ namespace Flutwerk
         Vector3 focus=new Vector3(15,1,16),target;
         float range=370,azimuth=-52,pitch=32;
         float destRange,destYaw,destPitch;
+        int frameRate=60; // Bilder je Sekunde in der Stadt, einstellbar
         int speed=1;
         string tool="Info";
         bool clicked,pointerHeld;
@@ -51,7 +52,7 @@ namespace Flutwerk
             if(!FindAnyObjectByType<Player>())new GameObject("Flutwerk").AddComponent<Player>();
         }
         void Start(){
-            Application.targetFrameRate=100;QualitySettings.vSyncCount=0;
+            Application.targetFrameRate=60;QualitySettings.vSyncCount=0;
             eye=new GameObject("Stadtkamera").AddComponent<Camera>();
             eye.gameObject.tag="MainCamera";eye.gameObject.AddComponent<AudioListener>();
             eye.fieldOfView=49;eye.nearClipPlane=.48f;eye.farClipPlane=30000; // Das Meer soll bis zum Horizont reichen, sonst bleibt dort ein heller Streifen.
@@ -188,7 +189,7 @@ namespace Flutwerk
             for(int j=0;j<10;j++){eye.Render();yield return null;}
             yield return ScreenShot("Stufe");
             Show(modal,false);
-            QuickSave(4);
+            using(var press=NavigationSubmitEvent.GetPooled()){press.target=topRight.Q<Button>("savecity");press.target.SendEvent(press);}
             while(saving!=null&&!saving.IsCompleted)yield return null;
             var copy=SaveStore.Load(SlotPath(4),catalog,out _,true);
             if(!copy.Snapshot().SequenceEqual(City.Snapshot())||copy.People.Count==0)
@@ -282,6 +283,9 @@ namespace Flutwerk
             if(qa&&Time.realtimeSinceStartup>(Arg("-deltaShots")==null?180:900)){Debug.LogError("Player QA timed out");Application.Quit(3);return;}
 #endif
             float dt=Min(Time.unscaledDeltaTime,.12f);
+            // Mehr Bilder kosten vor allem Strom und Wärme. In Menüs reichen 30.
+            int pace=menu||DialogOpen?30:frameRate;
+            if(!qa&&!benchmarking&&Application.targetFrameRate!=pace)Application.targetFrameRate=pace;
             if(!qa&&Keyboard.current!=null&&Keyboard.current.escapeKey.wasPressedThisFrame){
                 if(DialogOpen){
                     if(City.Result==Outcome.Playing||City.Result==Outcome.Continuing)Show(modal,false);

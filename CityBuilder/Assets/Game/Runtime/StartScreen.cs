@@ -235,6 +235,10 @@ namespace Flutwerk
                 Btn(row,(english?new[]{"Low","Medium","High","Ultra"}:new[]{"Niedrig","Mittel","Hoch","Ultra"})[i],
                     ()=>{graphics=level;ApplyOptions();Options();},graphics==i?"on":"");
             }
+            Section(box,L("Bilder pro Sekunde","Frames per second"));
+            var rates=Box(box,"row");
+            foreach(var (rate,name) in new[]{(30,L("30 Sparsam","30 Economy")),(60,L("60 Normal","60 Normal")),(100,L("100 Flüssig","100 Smooth"))})
+                Btn(rates,name,()=>{frameRate=rate;ApplyOptions();Options();},frameRate==rate?"on":"");
             void Setting(string name,float from,float to,float current,Action<float> change){
                 var field=Box(box,"field");Text(field,name);
                 var slider=new Slider(from,to){value=current};slider.AddToClassList("grow");field.Add(slider);
