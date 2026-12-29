@@ -87,7 +87,7 @@ namespace Flutwerk
             ("Mindestens 12 m Abstand","At least 12 m apart"),("Strecke in Abschnitte teilen","Too long, build it in sections"),("Kurve zu eng","Curve too tight"),("Beide Enden auf trockenes Land setzen","Place both ends on dry land"),
             ("Höhenunterschied an der Kreuzung","Height difference at the junction"),("Unbekannte Linie","Unknown line"),
             ("Spielstand verändert, beschädigt oder aus einem anderen Windows-Profil.","This save was changed, is damaged or belongs to another Windows profile."),("Windows konnte die Stadt nicht schützen.","Windows could not protect the save."),
-            ("Diese Spielstände benötigen ein Windows-Profil.","These saves need a Windows profile."),("Unbekannte Spielstandversion","This save comes from an unknown game version"),("Spielstand zu groß","Save file too large"),("Stadt zu groß","City too large to save")};
+            ("Spielstand verändert, beschädigt oder von einem anderen Computer.","This save was changed, is damaged or comes from another computer."),("Unbekannte Spielstandversion","This save comes from an unknown game version"),("Spielstand zu groß","Save file too large"),("Stadt zu groß","City too large to save")};
         string Say(string text){
             if(!english||string.IsNullOrEmpty(text))return text;
             foreach(var (de,en) in new[]{(" Grundstücke freigegeben"," plots released"),(" Grundstücke ausgewiesen"," plots zoned")})

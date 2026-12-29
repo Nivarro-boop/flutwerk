@@ -1,0 +1,97 @@
+# Macht aus den auf Windows gebauten Spieldateien die fertigen Downloads.
+# Unity selbst läuft hier nicht: Die Rohdateien (roh-*.tar.gz) liegen an der Veröffentlichung und werden am Ende entfernt.
+name: Pakete
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Veröffentlichung, z. B. v0.4.0
+        required: true
+permissions:
+  contents: write
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+  TAG: ${{ inputs.tag }}
+jobs:
+  mac:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { roh: roh-mac-applechip, dmg: Flutwerk-Mac-AppleChip-M, arch: arm64, runner: macos-15 }
+          - { roh: roh-mac-intel, dmg: Flutwerk-Mac-Intel, arch: x86_64, runner: macos-15-intel }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    steps:
+      - name: Spiel laden und signieren
+        run: |
+          gh release download "$TAG" -p "${{ matrix.roh }}.tar.gz"
+          mkdir inhalt && tar -xzf "${{ matrix.roh }}.tar.gz" -C inhalt
+          app=inhalt/Flutwerk.app
+          chmod +x "$app"/Contents/MacOS/*
+          lipo -archs "$app"/Contents/MacOS/* | tee archs.txt
+          grep -qw "${{ matrix.arch }}" archs.txt
+          # Ohne Apple-Entwicklerkonto: Signatur nur für den lokalen Start, keine Beglaubigung
+          find "$app" -name '._*' -delete
+          codesign --force --deep --sign - "$app"
+          codesign --verify --deep --strict "$app"
+      - name: DMG bauen
+        run: |
+          ln -s /Applications inhalt/Programme
+          hdiutil create -volname Flutwerk -srcfolder inhalt -format UDZO -ov "${{ matrix.dmg }}.dmg"
+          hdiutil verify "${{ matrix.dmg }}.dmg"
+      - name: Aus dem DMG starten
+        run: |
+          hdiutil attach "${{ matrix.dmg }}.dmg" -mountpoint /tmp/fw -nobrowse
+          exe=$(ls /tmp/fw/Flutwerk.app/Contents/MacOS/* | head -1)
+          "$exe" -logFile "$PWD/start.log" -screen-fullscreen 0 -screen-width 1280 -screen-height 720 & pid=$!
+          for i in $(seq 1 100); do
+            sleep 3
+            grep -q FLUTWERK_READY start.log 2>/dev/null && break
+            kill -0 $pid 2>/dev/null || break
+          done
+          sleep 25; screencapture -x start.png || true
+          kill $pid 2>/dev/null || true
+          grep -E "FLUTWERK_READY|Exception|Shader error|not supported|Metal" start.log | head -40 || true
+          tail -40 start.log
+          grep -q FLUTWERK_READY start.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: start-${{ matrix.arch }}
+          path: |
+            start.log
+            start.png
+      - name: Hochladen
+        run: gh release upload "$TAG" "${{ matrix.dmg }}.dmg" --clobber
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: packaging
+      - name: Installationsprogramm bauen
+        shell: pwsh
+        run: |
+          gh release download $env:TAG -p roh-windows.tar.gz
+          New-Item -ItemType Directory spiel | Out-Null
+          tar -xzf roh-windows.tar.gz -C spiel
+          $iscc="${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if(!(Test-Path $iscc)){choco install innosetup -y --no-progress}
+          & $iscc "/DVersion=$($env:TAG.TrimStart('v'))" "/DQuelle=$PWD\spiel" "/O$PWD" packaging\Flutwerk.iss
+          if($LASTEXITCODE -ne 0){exit 1}
+      - name: Installation prüfen
+        shell: pwsh
+        run: |
+          Start-Process .\Flutwerk-Windows-Setup.exe '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=C:\fwtest' -Wait
+          $soll=Get-ChildItem spiel -Recurse -File
+          foreach($f in $soll){
+            $ziel=$f.FullName.Replace("$PWD\spiel",'C:\fwtest')
+            if((Get-FileHash $f.FullName).Hash -ne (Get-FileHash $ziel).Hash){throw "Abweichung: $ziel"}
+          }
+          "$($soll.Count) Dateien richtig installiert"
+      - name: Hochladen
+        shell: pwsh
+        run: gh release upload $env:TAG Flutwerk-Windows-Setup.exe --clobber

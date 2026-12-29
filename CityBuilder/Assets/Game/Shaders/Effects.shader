@@ -15,7 +15,7 @@ Shader "Flutwerk/Effects"
             Offset -2,-40
             HLSLPROGRAM
             #pragma target 4.5
-            #pragma only_renderers d3d11
+            #pragma only_renderers d3d11 vulkan metal
             #pragma multi_compile_instancing
             #pragma vertex Vert
             #pragma fragment Frag

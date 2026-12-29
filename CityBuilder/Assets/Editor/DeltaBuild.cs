@@ -104,6 +104,26 @@ public static class DeltaBuild
     public static void Release()=>Build(true);
     [MenuItem("Flutwerk/Windows x64 Preview")]
     public static void Preview()=>Build(false);
+    // Zwei getrennte Programme: Apple-Chip und Intel. Von Windows aus geht nur Mono, kein IL2CPP.
+    [MenuItem("Flutwerk/macOS Release")]
+    public static void Mac()
+    {
+        Setup();
+        // Die Klasse gibt es nur mit installiertem Mac-Modul, deshalb über Reflexion.
+        var type=System.Linq.Enumerable.FirstOrDefault(System.Linq.Enumerable.Select(AppDomain.CurrentDomain.GetAssemblies(),a=>a.GetType("UnityEditor.OSXStandalone.UserBuildSettings")),t=>t!=null);
+        var chip=type?.GetProperty("architecture");
+        if(chip==null)throw new BuildFailedException("Mac Build Support (Mono) fehlt");
+        PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone,ScriptingImplementation.Mono2x);
+        foreach(var (name,folder) in new[]{("ARM64","Mac-AppleChip"),("x64","Mac-Intel")}){
+            chip.SetValue(null,Enum.Parse(chip.PropertyType,name,true));
+            var path="Builds/"+folder+"/Flutwerk.app";
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            var report=BuildPipeline.BuildPlayer(new BuildPlayerOptions{
+                scenes=new[]{ScenePath},locationPathName=path,target=BuildTarget.StandaloneOSX,options=BuildOptions.None});
+            if(report.summary.result!=BuildResult.Succeeded)throw new BuildFailedException("Fehler beim Mac-Build "+name+": "+report.summary.totalErrors);
+            Debug.Log("FLUTWERK_BUILD_OK "+name+" "+report.summary.totalSize);
+        }
+    }
     static void Build(bool release)
     {
         Setup();

@@ -62,6 +62,15 @@ namespace Flutwerk.Tests
             for(int i=0;i<48;i++)t.Hour(false);
             Assert.Greater(t.People.Count,0);
         }
+        // Spielstände auf dem Mac: ohne Windows-Schutz, aber mit Prüfsumme
+        [Test] public void MacSaveKeepsDataAndRejectsChanges(){
+            var run=typeof(Town).Assembly.GetType("Flutwerk.ProfileProtection").GetMethod("Checked",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Static);
+            byte[] Call(byte[] bytes,bool write)=>(byte[])run.Invoke(null,new object[]{bytes,write});
+            var data=new byte[]{31,139,8,0,7,42};var packed=Call(data,true);
+            CollectionAssert.AreEqual(data,Call(packed,false));
+            packed[packed.Length-1]^=1;
+            Assert.IsInstanceOf<System.IO.InvalidDataException>(Assert.Throws<System.Reflection.TargetInvocationException>(()=>Call(packed,false)).InnerException);
+        }
         [Test] public void SaveAndContinue(){
             var t=New();t.Start(true,false);
             var copy=Town.Restore(t.Snapshot(),t.Catalog);

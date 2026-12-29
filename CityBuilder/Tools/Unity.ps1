@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [ValidateSet('Setup','Preview','Release','EditMode','PlayMode','Check','QA')]
+    [ValidateSet('Setup','Preview','Release','Mac','EditMode','PlayMode','Check','QA')]
     [string] $Action='Preview',
     [string] $Editor='C:\Program Files\Unity\Hub\Editor\6000.7.1f1\Editor\Unity.exe'
 )
@@ -28,6 +28,7 @@ if($Action -eq 'QA'){
         $argsList+=" -runTests -testPlatform $Action -testResults `"$logs\$Action.xml`""
         if($Action -eq 'EditMode'){$argsList+=' -nographics'}
     }else{
+        if($Action -eq 'Mac'){$argsList+=' -buildTarget StandaloneOSX'}
         $argsList+=" -quit -force-d3d12 -executeMethod DeltaBuild.$Action"
     }
 }

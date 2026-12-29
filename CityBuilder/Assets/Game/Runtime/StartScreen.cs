@@ -222,7 +222,7 @@ namespace Flutwerk
                 }
                 Btn(row,L("Laden","Load"),()=>LoadSlot(index),"primary").SetEnabled(present);
             }
-            Text(box,L("Neue Speicherstände sind an dein Windows-Profil gebunden. Alte Dateien bleiben beim Umstieg erhalten.","New saves are bound to your Windows profile. Legacy files are preserved."),"note");
+            if(Application.platform==RuntimePlatform.WindowsPlayer)Text(box,L("Neue Speicherstände sind an dein Windows-Profil gebunden. Alte Dateien bleiben beim Umstieg erhalten.","New saves are bound to your Windows profile. Legacy files are preserved."),"note");
             Text(box,L("Alle drei Minuten wird automatisch gespeichert. F5 und F9 verwenden den Schnellslot.",
                 "Autosaves run every three minutes. F5 and F9 use the quick slot."),"note");
         }
