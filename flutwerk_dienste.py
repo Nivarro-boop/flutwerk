@@ -473,3 +473,65 @@ def kirschgarten():
     m.bake()
 
 for _f in (solarfeld, gezeitenwerk, gaskraft, biowerk, erdwaerme, ziehbrunnen, wasserturm, wasserwerk, klaerteich, pflanzenklaer, klaerwerk, pumpwerk, deponie, wertstoffhof, feuerwache, berufsfeuerwehr, polizeiposten, praesidium, aerztehaus, rettungsstation, klinikum, kita, schule, bibliothek, hochschule, faehranleger, frachthafen, plaetzchen, spielwiese, stadtpark, marktplatz, sportplatz, freibad, kirschgarten): _f()
+
+
+def heizkraftwerk():
+    m=dienst('heizkraft',56,48,'#898b87',13)
+    # Hyperbolic cooling shell on V piers. A second inner profile keeps
+    # the rim open from above, and a dark wet basin sits below the throat.
+    x,z=-12,-7
+    profile=[(10.3,3.8),(9.65,5.3),(8.64,8.35),(7.55,12.5),(6.92,16.3),
+             (6.51,20.2),(6.45,22.7),(6.57,25.9),(6.88,29.3),(7.32,32)]
+    m.cyl(10.9,10.9,1,x,G,z,'#84857f',40,top='#253638')
+    for j in range(30):
+        a=j*TAU/30
+        for sign in (-1,1):
+            m.tube([(x+10.5*sin(a),1,z+10.5*cos(a)),(x+10.1*sin(a+.1047*sign),4.15,z+10.1*cos(a+.1047*sign))],.175,'#a5a29a',7)
+    m.lathe(profile,x,z,'#c2bbab',48,cap=False,tint=lambda u,y:'#bdb8ab' if y>11 else '#aea99e')
+    m.lathe([(r-.29,y) for r,y in reversed(profile)],x,z,'#706e68',48,cap=False)
+    m.lathe([(7.44,31.54),(7.46,32.13),(6.91,32.13),(6.92,31.52)],x,z,'#847f75',48,cap=False)
+    for j in range(6):
+        a=j*TAU/6;m.cyl(.105,.1,.22,x+7.13*sin(a),32.12,z+7.13*cos(a),'#ff4521',8,2)
+    # Boiler and turbine halls, exhaust stacks, service deck and heat pipes.
+    m.box(18,13.2,22,12,G,-5,'#995742',1)
+    m.box(18.6,1.22,22.6,12,13.4,-5,'#435763',top='#8c9091')
+    for a in range(7):
+        m.box(.2,12.93,.36,3.1+a*2.96,.28,6.09,'#c5bca8')
+    for a in range(4):ac(m,6+3.99*a,14.61,-2,2.7,4.2)
+    for a in (8,16):
+        stack(m,a,-10,1.52,40,G+14.4,'#e5e0d4','#a94736',8)
+        m.cyl(.17,.14,.29,a,40,-10,'#ed3b25',8,2)
+    for a in (6.1,14.9):gate(m,a,6.29,4.32,4.21)
+    for i,c in enumerate(('#af613f','#b4bfc0','#557e87')):
+        y=2.3+i*1.14
+        pipe(m,[(-11,y,2),(-11,y,7.8),(-9,y,9.3),(.48,y,9.3),(1.2,y,7),(1.2,y,-2),(3.1,y,-2)],.422,c)
+    for a in (-8,-4,0):m.box(.32,4.36,.41,a,G,9.38,'#555d5e')
+    for i in range(3):
+        a=-21+i*6
+        m.box(4.5,2.75,4.5,a,G,16.3,'#59666a')
+        for d in range(6):m.box(.13,2.3,.52,a-1.6+d*.63,.32,18.64,'#94a0a4')
+        for d in (-1,0,1):m.lathe([(.23,2.92),(.21,3.3),(.34,3.51),(.17,3.73),(.2,4.2)],a+d,16,'#7b5543',8)
+    path(m,51,6,0,12.25,'#494f51')
+    path(m,12,5.87,7,18.16,'#63696a')
+    for j in range(4):m.box(.102,.025,5.6,2.5+j*3,.269,18.27,'#c8c8bc')
+    for a in (4,7,10):car(m,a,18.34)
+    for j in range(13):m.box(.97,.019,.106,-24+j*3.86,.27,12.45,'#ebd3a2')
+    for x in (4.25,19.4):lamp(m,x,8,7.1)
+    for y in (5.24,10.09):
+        m.box(15.8,.12,1.19,11.8,y,6.53,'#797f80')
+        rail(m,4.03,7.04,19.55,7.04,y,'#b4843e',1.04)
+    for j in range(5):
+        a=-25+j*1.994
+        m.tree(a,21.82,.57+.14*(j%3))
+    for j in range(4):m.tree(24.67,-14+j*5.25,.78)
+    for i in range(8):
+        angle=i*TAU/8
+        m.tube([(-12+sin(angle)*10.97,G,-7+cos(angle)*10.97),(-12+sin(angle)*10.97,1.6,-7+cos(angle)*10.97)],.083,'#616762',6)
+    for y in (1.57,1.16):
+        m.tube([(-12+sin(i*TAU/24)*10.97,y,-7+cos(i*TAU/24)*10.97) for i in range(25)],.065,'#b58343',6)
+    for i in range(12):m.box(.165,2.31,.172,4.5+i*1.35,14.46,-13.28,'#747f82')
+    m.box(15.07,.359,.37,11.95,16.65,-13.28,'#a9aeae')
+    for a in (21,24):lamp(m,a,11,7)
+    zaun(m,55.4,47.4,10)
+    m.bake()
+heizkraftwerk()

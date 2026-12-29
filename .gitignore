@@ -14,3 +14,4 @@ CityBuilder/*.sln*
 .qa/
 CityBuilder/Tools/obj/
 CityBuilder/Tools/bin/
+/Flutwerk/

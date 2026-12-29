@@ -12,6 +12,7 @@ namespace Flutwerk
         public static readonly int[] Prices={8,14,32,49,35,12,52,6};
         public static readonly float[] Speeds={8,13.9f,16.7f,25,11,11,19,5};
         public Street Type;
+        public RegionalRoad Region { get; internal set; }
         public int Id,Cost;
         public bool Outside,Flooded,PowerLine=true,WaterLine=true; // Leitungen liegen automatisch unter jeder neuen Straße
         public Point A,Control,B;
@@ -26,10 +27,16 @@ namespace Flutwerk
         public bool NearBounds(Point p,float range)=>p.X>=minX-range&&p.X<=maxX+range&&p.Z>=minZ-range&&p.Z<=maxZ+range;
         public bool BoundsIntersect(Road other)=>minX<=other.maxX&&maxX>=other.minX&&minZ<=other.maxZ&&maxZ>=other.minZ;
         public float Half=>Widths[(int)Type]*.5f;
+        // Abstand der Fahrspur von der Straßenmitte
+        public float LaneCentre(int lane)=>Region==RegionalRoad.Main?1.98f:Type==Street.Einbahn?0:Half>=13?(Half-Walk)*(lane==0?.265f:.635f):
+            Half>=10?(Half-Walk)*(lane==0?.25f:.75f):Half*.34f;
+        public float Walk=>Type==Street.Schnellstrasse?.9f:Type==Street.Radweg?.15f:Half>=6?1.8f:1.04f; // Breite des Gehwegs
         public float Speed=>SpeedLimit>0?SpeedLimit/3.6f:Speeds[(int)Type];
-        public bool Lots=>Type!=Street.Schnellstrasse && Type!=Street.Deich && Type!=Street.Radweg;
+        public bool Lots=>!Outside && Type!=Street.Schnellstrasse && Type!=Street.Deich && Type!=Street.Radweg;
         public int Last=>H.Length-1;
-        public string Name=>new[]{"Werft","Linden","Ufer","Garten","Mühlen","Kanal","Hafen","Nord","Markt","Berg","Salz","Fähr"}[Id%12]+
+        public string Name=>Region==RegionalRoad.Main?"A 7 · Küstenautobahn":
+            Region==RegionalRoad.Slip?"A 7 · Rampe":Region==RegionalRoad.Flyover?"Marschbrücke":
+            Region==RegionalRoad.Feeder?"Zubringer Marschhafen":new[]{"Werft","Linden","Ufer","Garten","Mühlen","Kanal","Hafen","Nord","Markt","Berg","Salz","Fähr"}[Id%12]+
             (Type==Street.Allee?"allee":Type==Street.Boulevard?"ring":Type==Street.Wohnweg?"weg":"straße");
         public Point Tangent(int i)=>(Points[Min(Last,i+1)]-Points[Max(0,i-1)]).Unit;
         public Point At(float s,out float y,out Point forward){
@@ -51,8 +58,20 @@ namespace Flutwerk
             int i=Clamp((int)Round(s/Step),0,Last);
             return Deck[i] || H[i]-Ground[i]>1.15f;
         }
+        // A preview remains selectable by the caller. Commit only geometry and
+        // operating values derived from the verified quote.
+        internal void Adopt(Road quote){
+            Region=RegionalRoad.None;Outside=Flooded=false;PowerLine=WaterLine=true;SpeedLimit=0;
+            Condition=1;Flow=0;
+            Step=quote.Step;Length=quote.Length;BridgeLength=quote.BridgeLength;Cost=quote.Cost;
+            Points=quote.Points;H=quote.H;Ground=quote.Ground;Deck=quote.Deck;
+            Spans.Clear();Spans.AddRange(quote.Spans);
+            minX=quote.minX;minZ=quote.minZ;maxX=quote.maxX;maxZ=quote.maxZ;
+        }
         public Road(Landscape land,Point a,Point ctrl,Point b,Street type){
             Type=type;A=a;Control=ctrl;B=b;
+            if((uint)type>=(uint)Widths.Length||!(a.Squared<1e8f&&b.Squared<1e8f&&ctrl.Squared<1e8f))
+                throw new ArgumentOutOfRangeException(nameof(type),"Ungültige Straßenparameter");
             var raw=new Point[65];var arc=new float[65];raw[0]=a;
             for(int i=1;i<=64;i++){
                 float f=i/64f;

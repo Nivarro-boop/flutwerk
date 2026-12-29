@@ -19,6 +19,8 @@ namespace Flutwerk
             new VertexAttributeDescriptor(VertexAttribute.Color,VertexAttributeFormat.UNorm8,4),
             new VertexAttributeDescriptor(VertexAttribute.TexCoord0,VertexAttributeFormat.Float32,2)};
         readonly Dictionary<string,Mesh> meshes=new Dictionary<string,Mesh>();
+        readonly Dictionary<string,Mesh> distant=new Dictionary<string,Mesh>();
+        public Mesh Distant(string key)=>distant.TryGetValue(key,out var m)?m:null;
         public readonly Material Surface;
         public readonly Thumbnails Previews;
         public Mesh this[string key]=>meshes[key];
@@ -47,6 +49,7 @@ namespace Flutwerk
                 m.SetIndexBufferParams(triangles,IndexFormat.UInt32);m.SetIndexBufferData(indices,0,0,indices.Length,quiet);
                 m.subMeshCount=1;m.SetSubMesh(0,new SubMeshDescriptor(0,triangles){bounds=bounds,vertexCount=n},quiet);
                 m.bounds=bounds;m.UploadMeshData(true);meshes[name]=m;
+                if(name.StartsWith("far_"))distant[name.Substring(4)]=m;
             }
             Previews=new Thumbnails(kept);
         }

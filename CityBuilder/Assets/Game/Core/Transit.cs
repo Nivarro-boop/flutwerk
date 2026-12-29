@@ -5,7 +5,7 @@ using static System.Math;
 
 namespace Flutwerk
 {
-    public enum TransitMode { Bus, Tram, Ferry }
+    public enum TransitMode { Bus, Tram, Ferry, Metro, Rail }
     public sealed class BusLine
     {
         public int Id,Interval=2,Fare=2,Passengers,Yesterday,Fleet=2,Number;
@@ -19,7 +19,34 @@ namespace Flutwerk
         public readonly List<Point> Course=new List<Point>();
         public float Length;
         internal bool Routed;
-        public int Capacity=>Fleet*(Mode==TransitMode.Bus?42:Mode==TransitMode.Tram?96:72)*Max(1,8/Interval);
+        public bool OnRails=>Mode==TransitMode.Rail||Mode==TransitMode.Metro;
+        public int FleetLimit=>OnRails?Clamp((int)(Length/59f),2,8):8;
+        public int Capacity=>Fleet*(Mode==TransitMode.Bus?42:Mode==TransitMode.Tram?96:Mode==TransitMode.Rail?260:Mode==TransitMode.Metro?180:72)*Max(1,8/Interval);
+
+        // Shuttle train, with a dwell at every platform and a smooth acceleration ramp.
+        public void TrainPosition(float clock,int index,out int segment,out float u,out int direction,out float side){
+            float speed=Mode==TransitMode.Metro?16:23;
+            float dwell=2+Interval;
+            int n=Course.Count-1;
+            float half=Length/speed+n*dwell;
+            float phase=(clock+index*2*half/Fleet)%(2*half);
+            direction=phase<half?1:-1;
+            if(direction<0)phase-=half;
+            // Keep the train in place while reversing, then switch to the outbound track.
+            float change=Clamp(phase/dwell,0,1);
+            side=2*change*change*(3-2*change)-1;
+            for(int i=0;i<n;i++){
+                segment=direction>0?i:n-1-i;
+                float run=(Course[segment+1]-Course[segment]).Length/speed;
+                if(phase<=run+dwell||i==n-1){
+                    float t=Clamp((phase-dwell)/Max(run,.001f),0,1);
+                    float f=t<.2f?t*t/.32f:t>.8f?1-(1-t)*(1-t)/.32f:(t-.1f)/.8f;
+                    u=direction>0?f:1-f;return;
+                }
+                phase-=run+dwell;
+            }
+            segment=0;u=0;
+        }
 
         public Point Sailing(float time,int index,out Point direction)
         {
@@ -39,12 +66,22 @@ namespace Flutwerk
     public sealed partial class Town
     {
         public readonly List<BusLine> Lines=new List<BusLine>();
-        public static int RouteCost(TransitMode mode)=>mode==TransitMode.Bus?1250:mode==TransitMode.Ferry?5000:9000;
-        public static int LineStage(TransitMode mode)=>mode==TransitMode.Bus?1:mode==TransitMode.Ferry?2:3;
+        public static int RouteCost(TransitMode mode)=>mode==TransitMode.Metro?18000:mode==TransitMode.Rail?24000:mode==TransitMode.Bus?1250:mode==TransitMode.Ferry?5000:9000;
+        public static int LineStage(TransitMode mode)=>mode==TransitMode.Metro?3:mode==TransitMode.Rail?2:mode==TransitMode.Bus?1:mode==TransitMode.Ferry?2:3;
+        public int LinePrice(TransitMode mode,IReadOnlyList<int> stops){
+            int cost=RouteCost(mode);
+            if(mode==TransitMode.Metro||mode==TransitMode.Rail)
+                for(int i=1;i<stops.Count;i++){
+                    var a=Plot(stops[i-1]);var b=Plot(stops[i]);
+                    if(a!=null&&b!=null)cost+=(int)Round((a.P-b.P).Length*(mode==TransitMode.Metro?56:32));
+                }
+            return cost;
+        }
         public bool CreateLine(int a,int b)=>CreateLine(TransitMode.Bus,new[]{a,b});
         public bool CreateLine(TransitMode mode,IEnumerable<int> stops)
         {
             bool Fail(string msg){Status=msg;return false;}
+            if(stops==null||!Enum.IsDefined(typeof(TransitMode),mode))return Fail("Unbekannte Linie");
             int stage=LineStage(mode);
             if(!Unlocked(stage))return Fail("Verfügbar ab "+Stages[stage].de);
             if(!CanPay(RouteCost(mode)))return Fail("Budget reicht nicht");
@@ -54,20 +91,30 @@ namespace Flutwerk
             if(Lines.Exists(q=>q.Mode==mode&&(q.Stops.SequenceEqual(l.Stops)||q.Stops.SequenceEqual(l.Stops.AsEnumerable().Reverse()))))
                 return Fail("Diese Linie besteht bereits");
             if(!PlanService(l))return Fail(l.Error);
+            int price=LinePrice(mode,l.Stops);if(!CanPay(price))return Fail("Budget reicht nicht");
             l.Number=1;while(Lines.Exists(q=>q.Mode==mode&&q.Number==l.Number))l.Number++;
-            l.Id=Next++;Lines.Add(l);Pay(RouteCost(mode));RefreshLines();return true;
+            l.Id=Next++;Lines.Add(l);Pay(price);RefreshLines();if(l.OnRails)Version++;return true;
         }
         public void DeleteLine(BusLine line)
         {
             if(!Lines.Remove(line))return;
             Cars.RemoveAll(c=>c.Line==line.Id);
+            if(line.OnRails)Version++;
         }
         public bool ValidStop(TransitMode mode,Lot lot)
         {
             if(lot==null||!lot.Built)return false;
+            if(mode==TransitMode.Metro)return lot.Key=="metro";
+            if(mode==TransitMode.Rail)return lot.Key=="bahnhof";
             if(mode==TransitMode.Ferry)return lot.Key=="anleger";
             var road=Link(lot.StreetId);
             return mode!=TransitMode.Tram||road.Type==Street.Allee||road.Type==Street.Boulevard;
+        }
+        static bool BlocksTrack(Lot lot,Point a,Point b)=>lot.Crosses(a,b,4);
+        bool OnTrack(Lot lot){
+            foreach(var l in Lines)if(l.Mode==TransitMode.Rail)
+                for(int i=1;i<l.Course.Count;i++)if(BlocksTrack(lot,l.Course[i-1],l.Course[i]))return true;
+            return false;
         }
         void InvalidateTransit(){seaLanes=null;foreach(var l in Lines)l.Routed=false;}
         bool PlanService(BusLine l)
@@ -76,12 +123,25 @@ namespace Flutwerk
             l.Course.Clear();l.Outbound.Clear();l.Inbound.Clear();
             bool Fail(string reason){l.Error=reason;return false;}
             foreach(int id in l.Stops)if(!ValidStop(l.Mode,Plot(id)))
-                return Fail(l.Mode==TransitMode.Ferry?"Zwei Fähranleger am Wasser wählen":
+                return Fail(l.Mode==TransitMode.Metro?"U-Bahn-Stationen wählen":l.Mode==TransitMode.Rail?"Bahnhöfe wählen":l.Mode==TransitMode.Ferry?"Zwei Fähranleger am Wasser wählen":
                     l.Mode==TransitMode.Tram?"Tramhalte brauchen eine Allee oder einen Boulevard":"Ein bebautes Grundstück wählen");
             bool tram=l.Mode==TransitMode.Tram;
             for(int i=1;i<l.Stops.Count;i++){
                 var a=Plot(l.Stops[i-1]);var b=Plot(l.Stops[i]);
-                if(l.Mode==TransitMode.Ferry){
+                if(l.OnRails){
+                    float length=(a.P-b.P).Length;
+                    if(length<60)return Fail("Haltestellen liegen zu dicht beieinander");
+                    if(l.Mode==TransitMode.Rail){
+                        if(Abs(a.Y-b.Y)>length*.10f)return Fail("Bahnstrecke zu steil");
+                        for(float d=5;d<length;d+=5){
+                            var p=Point.Mix(a.P,b.P,d/length);
+                            if(Land.Height(p)>a.Y+(b.Y-a.Y)*d/length+5)return Fail("Berg im Gleisverlauf");
+                        }
+                        foreach(var lot in Lots)if(lot!=a&&lot!=b&&BlocksTrack(lot,a.P,b.P))
+                            return Fail("Gebäude im Gleisverlauf");
+                    }
+                    if(i==1)l.Course.Add(a.P);l.Course.Add(b.P);
+                }else if(l.Mode==TransitMode.Ferry){
                     if(!WaterPath(a.P,b.P,l.Course))return Fail("Kein befahrbarer Wasserweg");
                 }else{
                     var x=Link(a.StreetId);var y=Link(b.StreetId);
@@ -102,6 +162,7 @@ namespace Flutwerk
             foreach(var l in Lines){
                 if(!l.Routed)PlanService(l);
                 l.Active=l.Error==""&&l.Stops.All(id=>{var b=Plot(id);return b!=null&&b.Built&&!b.Fire&&b.WaterDepth<.2f;});
+                if(l.OnRails&&l.Active)l.Active=l.Stops.All(id=>Operational(Plot(id)));
                 if(l.Mode==TransitMode.Ferry&&Sea>1.3f)l.Active=false;
                 if(l.Active&&l.Mode!=TransitMode.Ferry){
                     foreach(var leg in l.Outbound)if(leg.Link.Flooded){l.Active=false;break;}

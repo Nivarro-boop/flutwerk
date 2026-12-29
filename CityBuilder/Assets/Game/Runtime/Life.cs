@@ -26,6 +26,10 @@ namespace Flutwerk
         static Place Field(int n,float x,float z,float w,float d,float y,bool run=false)=>new Place{N=n,Y=y,Run=run,Free=true,At=(t,u)=>new Vector2(x+(t-.5f)*w,z+u*d)};
         static Place Way(int n,Func<float,Vector2> f,float w,float y=.28f)=>new Place{N=n,Y=y,At=(t,u)=>f(t)+new Vector2(u*w,u*w*.4f)};
         static readonly Dictionary<string,Place[]> places=new Dictionary<string,Place[]>{
+            ["bahnhof"]=new[]{Way(18,t=>new Vector2(32*t-16,10),1,.21f)},
+            ["metro"]=new[]{Way(10,t=>new Vector2(t*16-8,5.4f),1,.22f)},
+            ["stadion"]=new[]{Field(20,0,0,32,17,.47f,true),Way(18,t=>new Vector2(t*41-20,28),1,.25f)},
+            ["airport"]=new[]{Way(24,t=>new Vector2(56*t-28,31),1.2f,.25f)},
             ["markt"]=new[]{Ring(16,6.6f,.24f)},["platz"]=new[]{Ring(7,5.7f)},["sport"]=new[]{Field(12,0,1.6f,30,15,.3f,true)},
             ["schule"]=new[]{Field(9,-10.6f,6.4f,13,6,.28f,true)},["bad"]=new[]{Field(8,-4,10.6f,26,4,.22f)},
             ["park"]=new[]{Way(14,t=>{float v=.03f+t*.94f;return new Vector2(8.4f+Sin(v*7)*2,23-v*46);},1.4f),
@@ -44,7 +48,8 @@ namespace Flutwerk
         sealed class Flock{public float X,Z,Y=20,R=16;public bool Ok;public int Boat=-1;}
 
         readonly Random random=new Random(77);
-        readonly byte[] nav=new byte[Grid*Grid]; // 0 gesperrt, 1 frei, 2 unter Brücken: nur flache Boote
+        readonly byte[] nav=new byte[Grid*Grid],deep=new byte[Grid*Grid]; // 0 gesperrt, 1 frei, 2 unter Brücken: nur flache Boote
+        Landscape sounded;int soundedAt=-1; // für welchen Geländestand die Wassertiefe gilt
         readonly List<Walkway> ways=new List<Walkway>(),pool=new List<Walkway>();
         readonly Dictionary<Junction,List<Walkway>> corners=new Dictionary<Junction,List<Walkway>>();
         readonly HashSet<Walkway> valid=new HashSet<Walkway>();
@@ -75,8 +80,12 @@ namespace Flutwerk
             if(city!=t){Reset();city=t;}
             scan=0;
             var land=t.Land;
-            for(int j=0;j<Grid;j++)for(int i=0;i<Grid;i++)
-                nav[i+j*Grid]=(byte)(i<4||j<4||i>Grid-5||j>Grid-5||land.Height((i+.5f)*Cell-Landscape.Half,(j+.5f)*Cell-Landscape.Half)>-2.4f?0:1);
+            if(sounded!=land||soundedAt!=t.TerrainVersion){
+                sounded=land;soundedAt=t.TerrainVersion;
+                System.Threading.Tasks.Parallel.For(0,Grid,j=>{for(int i=0;i<Grid;i++)
+                deep[i+j*Grid]=(byte)(i<4||j<4||i>Grid-5||j>Grid-5||land.Height((i+.5f)*Cell-Landscape.Half,(j+.5f)*Cell-Landscape.Half)>-2.4f?0:1);});
+            }
+            Buffer.BlockCopy(deep,0,nav,0,nav.Length);
             void Mark(Point p,float r,byte value){
                 int a=Max(0,FloorToInt((p.X-r+Landscape.Half)/Cell)),b=Min(Grid-1,FloorToInt((p.X+r+Landscape.Half)/Cell));
                 int c=Max(0,FloorToInt((p.Z-r+Landscape.Half)/Cell)),d=Min(Grid-1,FloorToInt((p.Z+r+Landscape.Half)/Cell));
@@ -105,7 +114,7 @@ namespace Flutwerk
             }
             ways.Clear();corners.Clear();valid.Clear();
             foreach(var r in t.Roads){
-                if(r.Type==Street.Schnellstrasse||r.Type==Street.Radweg)continue;
+                if(r.Outside||r.Type==Street.Schnellstrasse||r.Type==Street.Radweg)continue;
                 var marks=t.Graph.Marks[r.Id];
                 for(int i=1;i<marks.Count;i++){
                     var a=marks[i-1];var b=marks[i];
@@ -241,6 +250,10 @@ namespace Flutwerk
                             if(far<=step+.05f){p.P=p.Goal;p.Free=false;if(p.Spot!=null)Aim(p);}
                             else{p.P+=d*(step/far);Face(ref p.Yaw,Atan2(d.x,d.z),dt);}
                         }else if(p.Way!=null){
+                            if(p.Spot==null&&p.S>p.Way.A+3&&p.S<p.Way.B-3&&Rnd()<dt*sp*.022f){
+                                p.Hold=.45f+Rnd()*2.2f;
+                                p.Off=Clamp(p.Off+(Rnd()-.5f)*.38f,-1,1);
+                            }
                             p.S+=p.Dir*step;
                             if(p.S>p.Way.B||p.S<p.Way.A){p.S=Clamp(p.S,p.Way.A,p.Way.B);Turn(p);}
                             else{p.P=Kerb(p.Way.Road,p.Side,p.S,p.Off,out var d);Face(ref p.Yaw,Atan2(d.X*p.Dir,d.Z*p.Dir),dt);}
@@ -250,7 +263,7 @@ namespace Flutwerk
                 }
                 if(p.P.y+.2f<level)continue;
                 var m=Matrix4x4.TRS(p.P,Quaternion.Euler(0,p.Yaw*Rad2Deg,0),Vector3.one*(big*p.Size*(.94f+Hash(p.Tone)*.12f)));
-                var tint=run&&p.Spot.Lot.Key=="sport"?teams[p.Tone%2]:shirts[p.Tone%shirts.Length];tint.w=Crowd.Walk;
+                var tint=run&&(p.Spot.Lot.Key=="sport"||p.Spot.Lot.Key=="stadion")?teams[p.Tone%2]:shirts[p.Tone%shirts.Length];tint.w=Crowd.Walk;
                 people[p.Kind].Add(m,tint,new Vector4(p.Phase,go?run?1.35f:.85f:0));
                 if(wet&&!run&&Hash(p.Tone+9)<.72f)umbrellas.Add(m,brollies[p.Tone%brollies.Length]);
             }

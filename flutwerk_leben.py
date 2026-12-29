@@ -3,12 +3,25 @@
 # Blickrichtung ist +z. Beine liegen unter y=0.84, Arme außerhalb von |x|=0.2: daran erkennt das Spiel, was beim Gehen schwingt.
 def mensch(name, rock, haar, haut, hose):
     m = Model(name, .5, .3, False)
-    for s in (-1, 1): m.box(.15, .8, .17, s * .1, .03, 0, haut if rock else hose).box(.15, .08, .27, s * .1, 0, .04, '#2b2f33')
-    if rock: m.lathe([(.27, .5), (.17, 1.0)], 0, 0, '#ffffff', 8, 2, cap=False, sz=.8); m.face([(sin(i / 8 * TAU) * .27, .5, -cos(i / 8 * TAU) * .216) for i in range(8)], '#8a8a8a', 2)
-    m.box(.38, .62, .23, 0, .82, 0, '#ffffff', 2, taper=.9)
-    for s in (-1, 1): m.box(.11, .56, .14, s * .27, .84, 0, '#ffffff', 2).box(.09, .1, .1, s * .27, .75, 0, haut)
-    m.box(.12, .1, .12, 0, 1.43, 0, haut).box(.23, .26, .24, 0, 1.5, .01, haut, bev=.05); m.box(.27, .12, .27, 0, 1.69, -.02, haar, bev=.04).box(.27, .26 if not rock else .42, .09, 0, 1.55 if not rock else 1.38, -.13, haar)
-    if not rock: m.box(.28, .4, .13, 0, .95, -.18, '#4a5a62', bev=.03) # Rucksack
+    # Tapered limbs, a separate fitted coat, hair and shoe silhouettes.
+    for side in (-1,1):
+        x=side*.095
+        m.lathe([(.053,.085),(.074,.27),(.066,.445),(.09,.74),(.087,.895)],x,0,hose,8,sz=1.1)
+        m.lathe([(.071,.014),(.074,.073),(.055,.122)],x,.041,'#343334',9,sz=1.85)
+        m.lathe([(.073,.015),(.074,.035)],x,.041,'#c7c0ae',9,sz=1.85)
+    if rock:m.lathe([(.247,.58),(.196,.82),(.164,1.04)],0,0,'#ffffff',12,2,sz=.71)
+    m.lathe([(.191,.8),(.192,.91),(.157,1.08),(.191,1.29),(.196,1.37),(.136,1.431),(.074,1.45)],0,0,'#ffffff',12,2,sz=.716)
+    for side in (-1,1):
+        m.tube([(.16*side,1.355,0),(.227*side,1.32,0),(.26*side,1.08,-.035),(.263*side,.873,.032)],.078,'#ffffff',8,2,r1=.048)
+        m.lathe([(.029,.76),(.044,.804),(.037,.88)],.262*side,.043,haut,7,sz=1.22)
+    m.cyl(.062,.061,.14,0,1.413,0,haut,9)
+    m.lathe([(.055,1.47),(.092,1.516),(.108,1.62),(.093,1.705),(.041,1.731)],0,.017,haut,12,sz=1.1)
+    m.dome(.116,0,1.638,.003,haar,1.04,12,n=4)
+    m.lathe([(.1 if rock else .076,1.415 if rock else 1.53),(.115,1.616),(.108,1.67)],0,-.063,haar,12,sz=.73)
+    if rock:m.blob(.07,.01,1.702,-.097,haar,2,.97,.032)
+    else:
+        m.lathe([(.12,.935),(.148,1.04),(.146,1.253),(.106,1.312)],0,-.153,'#384248',10,sz=.53)
+        for side in (-1,1):m.tube([(.091*side,1.01,-.106),(.13*side,1.427,-.015),(.122*side,1.25,.12),(.168*side,1.053,0)],.017,'#484848',5)
     m.bake()
 
 def schirm():

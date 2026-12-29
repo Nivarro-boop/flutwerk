@@ -30,13 +30,14 @@ namespace Flutwerk
         public bool PaintDistrict(Point p,float radius,District district)
         {
             if(radius<=0||!Enum.IsDefined(typeof(District),district))return false;
-            bool changed=false;int nearest=BlockAt(p);
+            var painted=new List<int>();int nearest=BlockAt(p);
             for(int i=0;i<Districts.Length;i++){
                 if(i!=nearest&&(BlockCenter(i)-p).Squared>radius*radius)continue;
                 if(Districts[i]==(byte)district)continue;
-                Districts[i]=(byte)district;changed=true;
+                Districts[i]=(byte)district;painted.Add(i);QuarterNames.Remove(i);
             }
-            if(!changed)return false;
+            if(painted.Count==0)return false;
+            ConnectQuarters(painted);
             foreach(var b in Lots){
                 b.District=DistrictKeys[(int)DistrictAt(b.P)];
                 if(!b.Built&&b.District=="Altstadt")b.Dense=false;
@@ -67,7 +68,7 @@ namespace Flutwerk
         }
         public bool Repay(Credit credit)
         {
-            if(credit==null||Sandbox||credit.Remaining>Money||!Credits.Remove(credit))return false;
+            if(credit==null||Sandbox||!(credit.Remaining>0&&credit.Remaining<=Money)||!Credits.Remove(credit))return false;
             Money-=credit.Remaining;Loan=Credits.Sum(l=>l.Remaining);return true;
         }
 
@@ -75,6 +76,7 @@ namespace Flutwerk
         // Der Haushaltsentwurf lässt sich auch bei pausiertem Spiel neu berechnen.
         public void EstimateBudget()
         {
+            Tourism();
             Array.Clear(Taxes,0,Taxes.Length);Array.Clear(Costs,0,Costs.Length);
             foreach(var b in Lots){
                 if(!b.Built)continue;
@@ -82,11 +84,12 @@ namespace Flutwerk
                     Costs[DepartmentOf(b.Service.Category)]+=b.Service.Upkeep*(b.Level==2?1.5:1)*Fund(b.Service);
                     continue;
                 }
-                int z=Zones.IndexOf(b.Key);
+                int z=ZoneOf(b.Key);
                 float rate=b.District=="Garten"?.85f:1;
                 if((b.District=="Technik"&&b.Key=="O")||(b.District=="Hafen"&&b.Key=="I"))rate*=1.25f;
                 if(b.Key=="C"&&Active(Policy.QuietHours))rate*=.92f;
                 if(!b.Linked||b.Fire||b.WaterDepth>.1f||!b.Supply[0])rate*=.3f;
+                if(b.Home)rate*=Clamp(.9f+PricePerMetre(b)/23000f,.91f,1.14f);
                 double amount=b.Home?b.Residents*2.35:b.Staff*(b.Key=="O"?7.2:b.Key=="I"?5.2:5.6);
                 Taxes[z]+=amount*(.75+b.Level*.13)*rate*Tax[z]/9;
             }
@@ -94,10 +97,10 @@ namespace Flutwerk
             TradeRevenue=Exports*1.6*(port?2:1);
             ImportCost=Imports*1.3;
             Costs[4]=(Roads.Where(r=>!r.Outside).Sum(r=>r.Length*(r.Half*.006)+r.BridgeLength*.1)+
-                Lines.Sum(l=>l.Fleet*(l.Mode==TransitMode.Tram?110:l.Mode==TransitMode.Ferry?85:45)))*Fund(Department.Transport);
-            Administration=People.Count*(.4+3.4*Landscape.Smooth(400,11000,People.Count)+(Active(Policy.Recycling)?.15:0));
+                Lines.Sum(l=>l.Fleet*(l.Mode==TransitMode.Metro?190:l.Mode==TransitMode.Rail?230:l.Mode==TransitMode.Tram?110:l.Mode==TransitMode.Ferry?85:45)))*Fund(Department.Transport);
+            Administration=Sheltered*1.25+People.Count*(.4+3.4*Landscape.Smooth(400,11000,People.Count)+(Active(Policy.Recycling)?.15:0));
             Repayment=Credits.Sum(c=>Min(c.Daily,c.Remaining*24));
-            Income=Taxes.Sum()+TradeRevenue+TicketRevenue;
+            Income=Taxes.Sum()+TradeRevenue+TicketRevenue+VisitorRevenue;
             Expenses=Costs.Sum()+ImportCost+Administration+Repayment;
             Balance=Income-Expenses;
         }

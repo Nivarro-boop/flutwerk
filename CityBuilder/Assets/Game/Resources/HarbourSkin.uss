@@ -39,7 +39,7 @@ Button.plain:hover { background-color:rgba(140,184,226,.22); }
 .tabs { flex-direction:row; background-color:rgba(10,16,25,.5); padding:4px 8px; flex-shrink:0; }
 .tabs Button { flex-grow:1; flex-basis:0; flex-shrink:1; padding:7px 4px; font-size:14px; background-color:rgba(0,0,0,0); }
 .tabs Button:hover { background-color:rgba(140,184,226,.22); }
-.tabs Button.on { background-color:#2f9fe0; }
+.tabs Button.on { background-color:#116d84; }
 .section { font-size:16px; color:#ffffff; margin-top:12px; margin-bottom:5px; -unity-font-definition:resource("Fonts/BarlowCondensed-Bold"); letter-spacing:.5px; }
 .first { margin-top:0; }
 .line { flex-direction:row; align-items:center; justify-content:space-between; min-height:28px; padding:2px 9px; background-color:rgba(130,164,200,.08); border-radius:4px; margin-bottom:2px; }
@@ -54,7 +54,7 @@ Button.plain:hover { background-color:rgba(140,184,226,.22); }
 .card { background-color:rgba(130,164,200,.09); border-radius:5px; padding:9px 11px; margin-bottom:6px; }
 .chart { height:104px; background-color:rgba(6,11,18,.45); border-radius:5px; margin-bottom:4px; }
 .viewgrid { flex-direction:row; flex-wrap:wrap; }
-.viewgrid Button { width:178px; height:40px; flex-direction:row; align-items:center; padding:0 8px; margin:2px; }
+.viewgrid Button { width:48%; height:40px; flex-direction:row; align-items:center; padding:0 8px; margin:2px; }
 .viewgrid Button Label { margin-left:9px; font-size:14px; }
 .legend { height:12px; border-radius:6px; overflow:hidden; flex-direction:row; margin-top:8px; }
 
@@ -148,7 +148,7 @@ TextField, IntegerField { margin:0; min-height:34px; }
 .unity-base-text-field__input { background-color:rgba(6,11,18,.8); color:#ffffff; border-width:1px; border-color:rgba(140,184,226,.35); border-radius:5px; padding:6px 10px; font-size:16px; }
 Slider { height:26px; margin:0; }
 .unity-base-slider__tracker { background-color:rgba(6,11,18,.85); border-width:0; border-radius:3px; height:6px; }
-.unity-base-slider__dragger { background-color:#45baf2; border-width:0; border-radius:9px; width:18px; height:18px; margin-top:-6px; }
+.unity-base-slider__dragger { background-color:#52d8c0; border-width:0; border-radius:9px; width:18px; height:18px; margin-top:-6px; }
 .unity-base-slider__dragger-border { border-width:0; background-color:rgba(0,0,0,0); }
 ScrollView { flex-shrink:1; }
 .unity-scroller--vertical { width:9px; min-width:9px; border-width:0; background-color:rgba(0,0,0,0); }
@@ -163,3 +163,137 @@ ScrollView { flex-shrink:1; }
 .unlock { flex-direction:row; align-items:center; width:246px; height:58px; background-color:rgba(130,164,200,.1); border-radius:5px; margin:3px; padding-right:8px; }
 .unlock .picture { width:72px; height:54px; margin-right:8px; -unity-background-scale-mode:scale-to-fit; align-items:center; justify-content:center; }
 .unlock Label { white-space:normal; flex-shrink:1; font-size:14px; }
+
+#home { background-color:rgba(8,17,28,.12); }
+#rail { background-color:rgba(12,24,36,.94); width:372px; padding:68px 35px 36px 35px; border-right-width:1px; border-color:rgba(194,220,232,.28); }
+.eyebrow { font-size:13px; letter-spacing:2px; color:#f8bf5b; -unity-font-definition:resource("Fonts/Barlow-SemiBold"); }
+#rail .logo { font-size:68px; letter-spacing:1px; color:#f2f7f8; margin-top:5px; }
+#rail .sub { font-size:17px; color:#98b3c5; margin-bottom:44px; }
+#rail Button.nav { height:54px; margin:3px 0; border-radius:6px; }
+#rail Button.nav.primary { background-color:#197fac; }
+#rail Button.nav.primary:hover { background-color:#219cca; }
+#rail Button.nav Label { font-size:19px; }
+#page { margin-top:70px; }
+.missionMap { width:119px; height:85px; margin-right:17px; border-radius:4px; }
+.slot { padding:14px 12px; background-color:rgba(130,164,200,.08); margin-bottom:6px; border-radius:6px; }
+.slot .note { max-width:415px; }
+.exitLabel { position:absolute; top:0; left:0; width:190px; height:33px; -unity-text-align:middle-center; background-color:rgba(12,30,44,.95); color:#ffcb6b; border-radius:5px; border-bottom-width:2px; border-color:#ffbf48; -unity-font-definition:resource("Fonts/Barlow-SemiBold"); }
+#dialog { padding:22px; background-color:#0c1e2e; border-width:1px; border-color:#417784; border-radius:14px; }
+#dialog .achievement { margin-bottom:12px; }
+#dialog .achievement .grow { margin-left:14px; }
+#dialog .achievement .title { font-size:32px; margin-bottom:0; }
+#dialog Button.primary { height:42px; margin-top:14px; }
+#dialog .title { font-size:26px; -unity-font-definition:resource("Fonts/BarlowCondensed-Bold"); margin-bottom:9px; }
+#dialog .body { white-space:normal; margin-bottom:12px; }
+
+.startGuide { background-color:rgba(12,26,40,.94); border-radius:8px; padding:15px; }
+.startGuide .eyebrow { margin-bottom:9px; }
+Button.guideItem { flex-direction:row; align-items:center; justify-content:flex-start; margin:1px 0; height:33px; padding:2px 8px; background-color:rgba(148,185,219,.07); }
+Button.guideItem Label { margin-left:9px; font-size:14px; -unity-text-align:middle-left; }
+Button.guideItem.next { background-color:#176994; }
+Button.guideItem:hover { background-color:#2188b6; }
+Button.guideItem.done Label { color:#82d8a2; }
+.startGuide .note { margin-top:10px; color:#bccce0; margin-bottom:0; }
+#dialog .unlock { width:247px; }
+#dialog .unlock Label { font-size:13px; }
+
+/* Hafenkante */
+#topleft, #topright, #toolbar, .traybox, .panel, .startGuide, #page {
+    background-color:rgba(10,26,39,.97);
+    border-width:1px;
+    border-color:rgba(141,199,217,.32);
+    border-radius:12px;
+}
+#topleft, #topright { padding:4px; top:14px; }
+Button.round, #topright Button.round {
+    width:auto; min-width:44px; height:40px; margin:0 1px; border-width:0;
+    border-radius:8px; padding:0 11px; background-color:rgba(0,0,0,0);
+}
+Button.round:hover, #topright Button.round:hover { background-color:#244859; }
+Button.round.on, #topright Button.round.on { background-color:#126679; }
+#toasts { left:40%; right:25%; top:75px; }
+#toolbar { padding:5px 7px; margin-bottom:7px; }
+/* Der Strich unter dem gewählten Werkzeug wechselt seine Breite, nicht nur die Farbe: Sonst bleiben an den runden Ecken Farbreste stehen. */
+Button.tool { width:82px; height:61px; border-radius:7px; margin:0 2px; padding-top:4px; padding-bottom:3px; border-bottom-width:0; }
+Button.layerChip { height:40px; margin:0 0 0 5px; flex-direction:row; align-items:center; background-color:#195664; border-radius:8px; }
+Button.layerChip Label { margin-right:12px; color:#acf5e6; }
+Button.layerChip:hover { background-color:#136e82; }
+.toolcaption { font-size:14px; margin-top:3px; color:#d5e5ee; }
+Button.tool:hover { background-color:#244255; }
+Button.tool.on { background-color:#145668; border-color:#54e2c7; padding-bottom:0; border-bottom-width:3px; }
+Button.tool.on .toolcaption { color:#baffef; }
+Button.demolish .toolcaption { color:#ffb19b; }
+Button.demolish:hover, Button.demolish.on { background-color:#723b39; border-color:#ff8b72; }
+#details.compact { min-height:0; padding-bottom:9px; }
+.gap { height:39px; margin:0 6px; }
+#status { background-color:rgba(8,21,32,.98); height:60px; }
+.statname, .note, .muted { color:#acc4d3; }
+.statname { font-size:13px; }
+.cityName { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#status > Button:hover { background-color:#19384a; }
+Button.on, Button.primary { background-color:#116d84; }
+Button.on:hover, Button.primary:hover { background-color:#10859b; }
+Button.asset { width:120px; border-radius:8px; background-color:#1b3345; }
+Button.asset.on, Button.map.on { border-color:#59e4cb; background-color:#145668; }
+Button.asset.on .cost { color:#abffed; }
+.asset .cost { font-size:14px; color:#b7e5ff; }
+.asset .name { font-size:14px; }
+.asset .thumb { height:76px; } /* Luft unter dem Preis */
+.asset .longName { -unity-font-definition:resource("Fonts/BarlowCondensed-Bold"); font-size:13px; }
+.overview { width:342px; height:342px; flex-shrink:0; align-self:center; border-radius:8px; overflow:hidden; }
+.north { position:absolute; top:8px; right:8px; background-color:#10293e; border-radius:6px; padding:2px 6px; }
+.bearing { position:absolute; width:20px; height:20px; margin:-10px 0 0 -10px; }
+.mapKey { width:48%; height:24px; }
+.brushSize { width:48px; -unity-text-align:middle-center; color:#8ce5dc; font-size:14px; }
+.swatch { width:10px; height:10px; border-radius:3px; margin-right:8px; }
+Button.locked { background-color:#152938; }
+.locked .name, .locked .cost { color:#a0b7c8; }
+.header { height:50px; background-color:#19394c; border-bottom-width:1px; border-color:#315164; }
+.header .title { font-size:23px; }
+.section { font-size:18px; color:#8ce5dc; }
+.shortcut { color:#83e5d7; }
+#advisor { width:313px; }
+.startGuide .eyebrow { margin-bottom:0; }
+Button.fold { width:28px; height:26px; padding:0; margin:0; align-items:center; justify-content:center; }
+.guideProgress { height:5px; margin:9px 0 11px 0; }
+Button.guideItem { height:36px; margin:2px 0; border-radius:6px; }
+Button.guideItem Label { font-size:15px; }
+Button.guideItem.next { background-color:#145668; border-left-width:3px; border-color:#54e2c7; }
+Button.guideItem:hover { background-color:#216d80; }
+.startGuide .note { font-size:15px; color:#d5e5ee; }
+#rail { background-color:rgba(8,24,36,.96); }
+#rail Button.nav.primary, #rail Button.nav.on { background-color:#125366; border-left-width:4px; border-color:#54e2c7; }
+#rail Button.nav.primary:hover, #rail Button.nav.on:hover { background-color:#136e82; }
+#rail .eyebrow { color:#70e1d1; }
+.map .help { font-size:14px; color:#c0d5df; }
+.map .name { font-size:18px; }
+.keyColumn { width:49%; }
+.field > Label.settingValue { width:72px; -unity-text-align:middle-right; color:#8ce5dc; }
+
+/* Stadtleben */
+Button.round, #topright Button.round { padding:0 9px; }
+.draggable:hover { background-color:#20485d; }
+#left .header .title, #right .header .title { -unity-text-align:middle-left; }
+.catalogue { width:660px; background-color:#0a1a27; border-radius:14px; border-width:1px; border-color:#397383; overflow:hidden; }
+.catalogBody { padding:14px 18px; }
+.catalogBody TextField { height:39px; margin-right:12px; }
+.catalogScroll { height:492px; }
+.catalogRow { margin-bottom:5px; background-color:#152e40; border-radius:7px; padding-right:8px; flex-shrink:0; }
+Button.catalogItem { height:62px; margin:0 6px 0 0; padding:2px 14px 2px 4px; background-color:rgba(0,0,0,0); flex-direction:row; align-items:center; justify-content:flex-start; -unity-text-align:middle-left; }
+Button.catalogItem:hover { background-color:#21485b; }
+.catalogPicture { width:86px; height:56px; margin-right:10px; -unity-background-scale-mode:scale-to-fit; align-items:center; justify-content:center; }
+.catalogItem Label { -unity-text-align:middle-left; }
+Button.pin { width:42px; height:42px; padding:0; align-items:center; justify-content:center; opacity:.42; }
+Button.pin:hover, Button.pin.on { opacity:1; }
+Button.pin.on { background-color:#6a501c; }
+Button.cityItem { justify-content:flex-start; padding:6px; }
+Button.cityItem Label { margin:0 6px; -unity-text-align:middle-left; }
+Button.lineButton { width:48%; padding:6px 1px; height:36px; }
+.scrub { position:absolute; width:2px; top:0; bottom:0; background-color:#f8bf5b; }
+.rideBar { position:absolute; top:83px; align-self:center; padding:5px 8px 5px 16px; background-color:rgba(9,24,37,.97); border-radius:9px; }
+.rideBar Label { margin-right:14px; }
+#dialog TextField { margin:10px 0; }
+.placeName {
+    position:absolute; left:0; top:0; padding:6px 12px; font-size:16px; -unity-font-style:bold;
+    background-color:rgba(9,24,37,.9); color:#f0f8fa; border-radius:6px; border-left-width:4px;
+}

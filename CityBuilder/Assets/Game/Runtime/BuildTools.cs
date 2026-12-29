@@ -17,7 +17,7 @@ namespace Flutwerk
             ("road","road","Straßen (R)","Roads (R)"),("zone","zone","Bauland ausweisen (B)","Zoning (B)"),("district","district","Bezirke malen","Paint districts"),("|","","",""),
             ("energie","energie","Strom","Electricity"),("wasser","wasser","Wasser und Abwasser","Water and sewage"),("muell","muell","Müll","Garbage"),
             ("gesundheit","gesundheit","Gesundheit","Healthcare"),("bildung","bildung","Bildung","Education"),("sicherheit","sicherheit","Feuerwehr und Polizei","Fire and police"),
-            ("verkehr","verkehr","Häfen und Fähren","Ports and ferries"),("parks","parks","Parks und Freizeit","Parks and leisure"),("gross","gross","Wahrzeichen","Landmarks"),("|","","",""),
+            ("verkehr","verkehr","Bahnhöfe und Häfen","Stations and ports"),("parks","parks","Parks und Freizeit","Parks and leisure"),("gross","gross","Wahrzeichen","Landmarks"),("|","","",""),
             ("land","land","Gelände formen","Shape terrain"),("remove","remove","Abreißen (X)","Demolish (X)")};
         Point? first,bend;
         string hint="",selectedKey=""; // tool steht in Player.cs
@@ -46,7 +46,9 @@ namespace Flutwerk
             ("Police station","Keeps the area safe"),("Medical clinic","Basic care for the neighbourhood"),("Hospital","Serves half the city"),("School","Education opens the way to office jobs"),
             ("University","Turns pupils into specialists"),("Ferry pier","Stop for ferry lines"),("Cargo port","Doubles export revenue"),("Small plaza","Trees, benches, a fountain"),
             ("Playground","Popular with families"),("City park","A large green with a pond"),("Market square","Livens up nearby shops"),("Storm barrier","Cuts every surge by three quarters"),
-            ("Sky lighthouse","Landmark of the coast, +4 happiness"),("Shell opera","Concerts for the whole city, +5 happiness"),("Hanging gardens","A forest in the sky, absorbs pollution"),("Moon power station","Powers the city from the tides alone")};
+            ("Sky lighthouse","Landmark of the coast, +4 happiness"),("Shell opera","Concerts for the whole city, +5 happiness"),("Hanging gardens","A forest in the sky, absorbs pollution"),("Moon power station","Powers the city from the tides alone"),("Cogeneration plant","Steady power around the clock. Keep it away from residential streets"),
+            ("Rail station","Elevated regional rail platform"),("Metro station","Underground rapid transit entrance"),("Shelter","450 beds for fires and floods"),
+            ("Harbour arena","Match every third day and 1,200 shelter beds"),("Coastal airport","Capacity for 1,800 additional visitors per day")};
         (string name,string info) FacilityText(Facility f){
             int i=0;foreach(var k in catalog.Keys){if(k==f.Key)break;i++;}
             return english&&i<enServices.Length?enServices[i]:(f.Name,f.Info);
@@ -61,13 +63,14 @@ namespace Flutwerk
         string DistrictInfo(District d)=>(english?
             new[]{"Removes the district.","Industry produces and pays 25% more, but is louder.","Land value +15. Only low density allowed.","Offices pay 25% more tax.","Happiness +8, but 15% less tax."}:
             new[]{"Entfernt den Bezirk.","Industrie produziert und zahlt 25 % mehr, ist aber lauter.","Bodenwert +15. Nur lockere Bebauung erlaubt.","Büros zahlen 25 % mehr Steuern.","Zufriedenheit +8, dafür 15 % weniger Steuern."})[(int)d];
-        static string GroupOf(Facility f)=>f.Category=="dienste"?f.Cover=="schule"||f.Cover=="uni"?"bildung":f.Cover=="klinik"?"gesundheit":f.Cover=="feuer"||f.Cover=="polizei"?"sicherheit":"verkehr":
+        static string GroupOf(Facility f)=>f.Key=="schutzraum"?"sicherheit":f.Category=="dienste"?f.Cover=="schule"||f.Cover=="uni"?"bildung":f.Cover=="klinik"?"gesundheit":f.Cover=="feuer"||f.Cover=="polizei"?"sicherheit":"verkehr":
             f.Category=="wasser"&&f.Output[3]>0?"muell":f.Category;
         static string GroupIcon(string group)=>group;
         static string ZonePicture(string key,bool dense)=>key switch{"R"=>dense?"R130":"R021","C"=>dense?"C131":"C021","I"=>dense?"I121":"I021",_=>dense?"O141":"O021"};
         // Meldungen aus dem Simulationskern sind deutsch.
         static readonly (string de,string en)[] phrases={
-            ("Verfügbar ab ","Unlocks at "),("Keine Kreuzung auf Brücke oder Rampe","No junctions on bridges or ramps"),("Höhenunterschied an der Kreuzung","Height difference at the junction"),
+            ("U-Bahn-Stationen wählen","Select metro stations"),("Bahnhöfe wählen","Select rail stations"),("Bahnstrecke zu steil","Railway too steep"),("Berg im Gleisverlauf","Terrain blocks the track"),("Gebäude im Gleisverlauf","A building blocks the track"),("Gleis im Weg","Railway in the way"),
+            (Town.AccessError,"Start the first city street at the marked motorway exit"),(Town.RampError,"Protected motorway. Connect at the end of the feeder road"),("Straße zuerst mit der Autobahn verbinden","Connect this street to the motorway first"),("Verfügbar ab ","Unlocks at "),("Keine Kreuzung auf Brücke oder Rampe","No junctions on bridges or ramps"),("Höhenunterschied an der Kreuzung","Height difference at the junction"),
             ("Kreuzungswinkel zu klein","Junction angle too sharp"),("Straßen überlappen","Roads overlap"),("Gebäude im Weg","Building in the way"),("Budget reicht nicht","Not enough funds"),
             ("Außenanschluss geschützt","Outside connection is protected"),("Anderen Straßentyp wählen","Choose a different road type"),("Gebäude brauchen eine Zufahrt","Buildings need road access"),
             ("Abstand zu Straßen und Gebäuden halten","Keep clear of roads and buildings"),("In der Altstadt nur geringe Dichte","Only low density in the old town"),("Keine Zufahrt auf Brücke oder Schnellstraße","No access from bridges or expressways"),
@@ -77,10 +80,19 @@ namespace Flutwerk
             ("Keine freien Bauflächen im Pinsel","No vacant plots under the brush"),("2 bis 16 verschiedene Haltestellen wählen","Choose 2 to 16 different stops"),("Diese Linie besteht bereits","This line already exists"),
             ("Zwei Fähranleger am Wasser wählen","Choose two ferry piers"),("Tramhalte brauchen eine Allee oder einen Boulevard","Tram stops need an avenue or boulevard"),("Ein bebautes Grundstück wählen","Choose a developed plot"),
             ("Kein befahrbarer Wasserweg","No navigable waterway"),("Alleen und Boulevards durchgehend verbinden","Avenues and boulevards must connect throughout"),("Hin- und Rückweg müssen befahrbar sein","Both directions must be drivable"),
-            ("Haltestellen liegen zu dicht beieinander","Stops are too close together"),("Nicht erweiterbar","Cannot be expanded"),("Straße ist in Ordnung","Road is in good condition")};
+            ("Haltestellen liegen zu dicht beieinander","Stops are too close together"),("Nicht erweiterbar","Cannot be expanded"),("Straße ist in Ordnung","Road is in good condition"),
+            ("Keine Kreuzung auf der Brücke","No junction on a bridge"),("Straße nicht baubar","This road cannot be built"),("Plan veraltet","The plan is outdated, please draw it again"),("Bauplan veraltet","The plan is outdated, please place it again"),
+            ("Unbekanntes Gebiet","Unknown zone"),("Hin- und Rückweg zur Autobahn nötig","Needs a route to and from the motorway"),("Straße wählen","Choose a road"),("Leitungen entfernt","Utility lines removed"),("Leitungen verlegt (","Utility lines laid ("),
+            ("Nur Einbahnstraßen lassen sich umkehren","Only one-way streets can be reversed"),("Richtung umgekehrt","Direction reversed"),("Gebiet noch gesperrt","Zone still locked"),("Ungültige Straßenparameter","Invalid road"),
+            ("Mindestens 12 m Abstand","At least 12 m apart"),("Strecke in Abschnitte teilen","Too long, build it in sections"),("Kurve zu eng","Curve too tight"),("Beide Enden auf trockenes Land setzen","Place both ends on dry land"),
+            ("Höhenunterschied an der Kreuzung","Height difference at the junction"),("Unbekannte Linie","Unknown line"),
+            ("Spielstand verändert, beschädigt oder aus einem anderen Windows-Profil.","This save was changed, is damaged or belongs to another Windows profile."),("Windows konnte die Stadt nicht schützen.","Windows could not protect the save."),
+            ("Diese Spielstände benötigen ein Windows-Profil.","These saves need a Windows profile."),("Unbekannte Spielstandversion","This save comes from an unknown game version"),("Spielstand zu groß","Save file too large"),("Stadt zu groß","City too large to save")};
         string Say(string text){
             if(!english||string.IsNullOrEmpty(text))return text;
-            foreach(var (de,en) in phrases)if(text.StartsWith(de)){
+            foreach(var (de,en) in new[]{(" Grundstücke freigegeben"," plots released"),(" Grundstücke ausgewiesen"," plots zoned")})
+                if(text.EndsWith(de,StringComparison.Ordinal))return text.Substring(0,text.Length-de.Length)+en;
+            foreach(var (de,en) in phrases)if(text.StartsWith(de,StringComparison.Ordinal)){
                 var rest=text.Substring(de.Length);foreach(var s in Town.Stages)rest=rest.Replace(s.de,s.en);return en+rest;
             }
             return text;
@@ -92,12 +104,14 @@ namespace Flutwerk
             if(previewMesh)Destroy(previewMesh);previewMesh=null;
         }
         void OpenTool(string key){
+            if(key!="Info")EndRide();
+            bool opening=key!="Info"&&key!=tool;
             if(tool!="Info"&&selectedKey!="")remembered[tool]=selectedKey;
             ClearPlan();if(key!="line")lineStops.Clear();
             tool=key;selectedKey=remembered.TryGetValue(key,out var old)?old:"";
             foreach(var b in toolButtons)b.Value.EnableInClassList("on",b.Key==key);
             if(key!="Info"){selected=roadSelection=0;nodeSelection=null;DrawInspector();}
-            DrawTray();
+            DrawTray();if(opening)Reveal(tray,0);
         }
         // Beim Platzieren einer Einrichtung zeigt die Stadt gleich, wo ihre Leistung fehlt.
         static int LayerFor(Facility f)=>f.Cover=="schule"||f.Cover=="uni"?9:f.Cover=="klinik"?10:f.Cover=="feuer"?11:f.Cover=="polizei"?12:f.Cover=="park"&&f.Category=="parks"?13:f.Output[0]>0?2:f.Output[1]>0?3:f.Output[2]>0||f.Output[3]>0?4:f.Drain>0?14:0;
@@ -108,7 +122,7 @@ namespace Flutwerk
         Button Card(VisualElement row,string title,string price,bool on,int stage,Action<VisualElement> picture,Action pick,Action hover){
             bool open=City.Unlocked(stage);
             var b=Btn(row,"",()=>{if(!open){Warning(L("Verfügbar ab ","Unlocks at ")+StageName(stage)+" ("+Number(Town.Stages[stage].residents)+L(" Einwohner)"," residents)"));return;}pick();ClearPlan();DrawTray();},"asset"+(open?"":" locked"));
-            var thumb=Box(b,"thumb",false);picture(thumb);Text(b,title,"name");Text(b,open?price:StageName(stage),"cost");
+            var thumb=Box(b,"thumb",false);picture(thumb);Text(b,title,title.Length>13?"name longName":"name");Text(b,open?price:StageName(stage),"cost");
             if(!open){var l=Sign(b,"lock",26);l.AddToClassList("lockicon");}
             b.EnableInClassList("on",on);
             b.RegisterCallback<PointerEnterEvent>(_=>hover());b.RegisterCallback<PointerLeaveEvent>(_=>Describe());
@@ -124,8 +138,15 @@ namespace Flutwerk
                 var row=Box(Options(),"row");Text(row,caption,"optname");
                 foreach(var o in list)Btn(row,"",()=>{o.pick();ClearPlan();DrawTray();},"opt"+(o.on?" on":""),o.help,o.icon);
             }
-            void Brush(params int[] sizes)=>Choice(L("Pinsel","Brush"),
-                ("minus",L("Kleiner","Smaller"),false,()=>brush=sizes[Max(0,Array.IndexOf(sizes,brush)-1)]),("brush",brush+" m",true,()=>{}),("plus",L("Größer","Larger"),false,()=>brush=sizes[Min(sizes.Length-1,Array.IndexOf(sizes,brush)+1)]));
+            void Brush(params int[] sizes){
+                brush=Clamp(brush,sizes[0],sizes[sizes.Length-1]);
+                var row=Box(Options(),"row");
+                Text(row,L("Pinsel","Brush"),"optname");
+                void Resize(int size){brush=size;ClearPlan();DrawTray();}
+                Btn(row,"",()=>Resize(sizes.Last(v=>v<brush)),"opt",L("Kleiner","Smaller"),"minus").SetEnabled(brush>sizes[0]);
+                Text(row,brush+" m","brushSize");
+                Btn(row,"",()=>Resize(sizes.First(v=>v>brush)),"opt",L("Größer","Larger"),"plus").SetEnabled(brush<sizes[sizes.Length-1]);
+            }
             var main=new VisualElement();Classes(main,"traybox row");
             if(tool=="road"){
                 Choice(L("Bauweise","Mode"),("straight",L("Gerade","Straight"),roadMode==0,()=>roadMode=0),("curve",L("Kurve: Anfang, Bogen, Ende","Curve: start, bend, end"),roadMode==1,()=>roadMode=1),("upgrade",L("Umbauen: Straße anklicken","Upgrade: click a road"),roadMode==2,()=>roadMode=2)); Choice(L("Linien","Lines"),("energie",L("Leitungen: Wasser + Strom unter der Straße","Utilities: water + power under road"),roadMode==3,()=>roadMode=3),("undo",L("Einbahn umkehren","Reverse one-way"),roadMode==4,()=>roadMode=4));
@@ -142,7 +163,9 @@ namespace Flutwerk
                 Card(main,L("Freigeben","De-zone"),L("kostenlos","free"),selectedKey=="-",0,p=>Sign(p,"dehome",44),()=>selectedKey="-",()=>Describe("-"));
             }else if(tool=="district"){
                 if(selectedKey=="")selectedKey="1";
-                Brush(24,42,78,130);tray.Add(main);
+                Brush(24,42,78,130);
+                Btn(Options(),L("Viertel benennen","Name district"),()=>{cityTab=1;Panel("life",true);},"primary");
+                tray.Add(main);
                 for(int j=1;j<=5;j++){int i=j%5;var d=(District)i;
                     Card(main,DistrictName(d),L("kostenlos","free"),selectedKey==i.ToString(),0,p=>{var s=Sign(p,i==0?"dehome":"district",46);if(i>0)s.style.color=ModelLibrary.ColorOf(CityRenderer.DistrictColors[i]);},()=>selectedKey=i.ToString(),()=>Describe("D"+i));}
             }else if(tool=="land"){
@@ -153,11 +176,13 @@ namespace Flutwerk
             }else if(tool=="remove"||tool=="line"){}
             else{
                 var list=catalog.Values.Where(f=>GroupOf(f)==tool).OrderBy(f=>f.Stage).ThenBy(f=>f.Price).ToList();
-                if(!catalog.TryGetValue(selectedKey,out var now)||GroupOf(now)!=tool)selectedKey=(list.Find(f=>City.Unlocked(f.Stage))??list[0]).Key;
+                if(!catalog.TryGetValue(selectedKey,out var now)||GroupOf(now)!=tool||!City.Unlocked(now.Stage))selectedKey=(list.Find(f=>City.Unlocked(f.Stage))??list[0]).Key;
                 tray.Add(main);
                 foreach(var item in list){var f=item;Card(main,FacilityText(f).name,Euros(f.Price),selectedKey==f.Key,f.Stage,p=>Picture(p,f.Key,GroupIcon(tool)),()=>selectedKey=f.Key,()=>Describe(f));}
             }
-            details=Box(tray,"traybox");details.name="details";Describe();ApplyLayer();
+            details=Box(tray,"traybox");details.name="details";
+            details.EnableInClassList("compact",main.parent==null); // ohne Baukarten daneben nur so hoch wie der Text
+            Describe();ApplyLayer();
         }
         void Describe(object what=null){
             if(details==null)return;details.Clear();
@@ -167,8 +192,8 @@ namespace Flutwerk
                 Head(L("Abreißen","Demolish"),L("Klicke auf ein Gebäude oder eine Straße. Du bekommst ein Viertel des Baupreises zurück, bei Straßen ein Fünftel.","Click a building or road. A quarter of the price is refunded, a fifth for roads."));return;
             }
             if(tool=="line"){
-                Head(L("Neue Linie: ","New line: ")+ModeName(lineMode)+(lineMode==TransitMode.Ferry&&!english?"e":""),lineMode==TransitMode.Ferry?L("Klicke nacheinander Fähranleger an.","Click ferry piers in order."):lineMode==TransitMode.Tram?L("Klicke nacheinander Gebäude an Alleen oder Boulevards an.","Click buildings on avenues or boulevards in order."):L("Klicke nacheinander Gebäude an, die der Bus anfahren soll.","Click the buildings the bus should serve, in order."));
-                Line(details,"lines",L("Haltestellen","Stops"),lineStops.Count+" / 16");Line(details,"money",L("Kosten","Cost"),Euros(Town.RouteCost(lineMode)));
+                Head(L("Neue Linie: ","New line: ")+ModeName(lineMode)+(lineMode==TransitMode.Ferry&&!english?"e":""),lineMode==TransitMode.Metro?L("U-Bahn-Stationen anklicken. Tunnel kosten 56 €/m.","Select metro stations. Tunnels cost €56/m."):lineMode==TransitMode.Rail?L("Hochbahnhöfe anklicken. Gleise kosten 32 €/m.","Select rail stations. Tracks cost €32/m."):lineMode==TransitMode.Ferry?L("Klicke nacheinander Fähranleger an.","Click ferry piers in order."):lineMode==TransitMode.Tram?L("Klicke nacheinander Gebäude an Alleen oder Boulevards an.","Click buildings on avenues or boulevards in order."):L("Klicke nacheinander Gebäude an, die der Bus anfahren soll.","Click the buildings the bus should serve, in order."));
+                Line(details,"lines",L("Haltestellen","Stops"),lineStops.Count+" / 16");Line(details,"money",L("Kosten","Cost"),Euros(City.LinePrice(lineMode,lineStops)));
                 var row=Box(details,"row");Btn(row,L("Anlegen","Create"),FinishLine,"primary grow").SetEnabled(lineStops.Count>1);Btn(row,L("Abbrechen","Cancel"),()=>OpenTool("Info"),"grow");return;
             }
             if(tool=="road"&&roadMode==4){
@@ -187,7 +212,7 @@ namespace Flutwerk
             if(what is Facility f){
                 var (name,info)=FacilityText(f);Head(name,info+".");
                 for(int i=0;i<4;i++)if(f.Output[i]>0)Line(details,utilityIcons[i],UtilityName(i),"+"+Number(f.Output[i]),"good");
-                if(f.Range>0)Line(details,"road",L("Reichweite","Range"),Number(f.Range)+" m");
+                if(f.Range>0)Line(details,"road",L("Reichweite","Range"),Number(City.ServiceRange(f))+" m");
                 if(f.Drain>0)Line(details,"tide",L("Entwässert im Umkreis","Drains within"),f.Drain+" m");
                 if(f.Bonus>0)Line(details,"happy",L("Zufriedenheit","Happiness"),"+"+f.Bonus,"good");
                 Line(details,"money",L("Unterhalt pro Tag","Upkeep per day"),Euros(f.Upkeep));
@@ -238,10 +263,16 @@ namespace Flutwerk
             var restored=Town.Restore(undo[undo.Count-1],catalog);undo.RemoveAt(undo.Count-1);
             string keep=tool=="line"?"Info":tool;ChangeCity(restored,false,true);OpenTool(keep);SetSpeed(0);Notify(L("Zurückgesetzt, die Zeit steht","Rewound and paused"),"undo");
         }
-        bool Execute(Func<bool> command){
+        bool Execute(Func<bool> command,bool quiet=false){
             var before=City.Snapshot();City.Status="";
-            if(!command()){Warning(City.Status!=""?Say(City.Status):L("Hier nicht möglich","Unavailable here"));return false;}
+            if(!command()){if(!quiet)Warning(City.Status!=""?Say(City.Status):L("Hier nicht möglich","Unavailable here"));return false;}
             Remember(before);City.Refresh();City.EstimateBudget();ClearPlan();nextAdvice=0;return true;
+        }
+        // Ein Strich mit gedrückter Maustaste ist ein einziger Bauschritt.
+        bool stroke;
+        void Stroke(Func<bool> command){
+            if(clicked||!stroke)stroke=Execute(command,!clicked);
+            else if(command())City.Refresh();
         }
 
         // ── Bauen in der Stadt ───────────────────────────────────────────
@@ -250,9 +281,12 @@ namespace Flutwerk
         void HandleTools(){
             hint="";hintBad=false;view.Drape.Clear();
             var mouse=Mouse.current;if(mouse!=null){pointer=mouse.position.ReadValue();clicked=mouse.leftButton.wasPressedThisFrame;pointerHeld=mouse.leftButton.isPressed;}
+            if(!pointerHeld)stroke=false;
             ShowSelection();
-            if(overUI||cinematic||menu)return;
-            var p=Cursor(pointer);
+            if(overUI||cinematic||menu||ride!=null)return;
+            UseTool(Cursor(pointer));
+        }
+        void UseTool(Point p){
             if(Abs(p.X)>1024||Abs(p.Z)>1024)return;
             if(tool=="Info")Inspect(p);
             else if(tool=="line")LineTool();
@@ -266,9 +300,21 @@ namespace Flutwerk
         void ShowSelection(){
             if(menu||cinematic)return;
             var d=view.Drape;
+            if(City.NeedsEntrance){
+                d.Ring(City,Town.Gateway,12,2.4f,new Color(1,.70f,.16f));
+                d.Ring(City,Town.Gateway,15+2*Sin(Time.unscaledTime*3),.95f,white);
+                if(tool=="road"&&roadMode==0&&City.Roads.All(r=>r.Outside)){
+                    var start=Town.Gateway;
+                    var route=new Point(0,248);
+                    var gold=new Color(1,.74f,.25f);
+                    for(int i=1;i<12;i++)
+                        d.Segment(City,start+route*(i/12f),start+route*((i+.52f)/12f),1.6f,gold);
+                    d.Ring(City,start+route,9,1.4f,gold);
+                }
+            }
             if(City.Plot(selected) is Lot b){
                 d.Frame(City,b.P,b.Front,b.Width+1.4f,b.Depth+1.4f,.9f,white);
-                if(b.Service!=null&&b.Service.Range>0)d.Ring(City,b.P,b.Service.Range*(b.Level==2?1.4f:1),2.4f,blue);
+                if(b.Service!=null&&b.Service.Range>0)d.Ring(City,b.P,City.ServiceRange(b.Service,b.Level),2.4f,blue);
             }
             if(City.Link(roadSelection) is Road r)d.Road(r,0,r.Length,r.Half*2+1.6f,new Color(.92f,.97f,1,.34f));
             if(nodeSelection!=null)d.Ring(City,nodeSelection.P,nodeSelection.Radius+2.4f,.9f,white);
@@ -282,6 +328,18 @@ namespace Flutwerk
             foreach(int id in l.Stops)if(City.Plot(id) is Lot b)view.Drape.Ring(City,b.P,8,1.6f,c);
         }
         void Inspect(Point p){
+            if(range<180){
+                Vehicle nearest=null;float best=3.1f*3.1f;
+                foreach(var car in City.Cars){
+                    if(car.Kind>=6)continue;
+                    float d=(car.P-p).Squared;
+                    if(d<best){nearest=car;best=d;}
+                }
+                if(nearest!=null){
+                    Hint(L("Mitfahren","Ride along")+"   ·   "+RoundToInt(nearest.Speed*3.6f)+" km/h");
+                    if(clicked)BeginRide(nearest);return;
+                }
+            }
             var b=PickLot(p);Junction node=null;Road r=null;
             if(b==null){
                 foreach(var n in City.Graph.Nodes)if(n.Arms>=3&&(n.P-p).Length<n.Radius+2)node=n;
@@ -307,7 +365,7 @@ namespace Flutwerk
             var b=PickLot(Cursor(pointer));bool ok=City.ValidStop(lineMode,b);
             if(b!=null)view.Drape.Frame(City,b.P,b.Front,b.Width+1,b.Depth+1,1,ok?green:red);
             Hint(b==null?L("Haltestelle ","Stop ")+(lineStops.Count+1)+L(" wählen"," – choose a building"):ok?lineStops.Contains(b.Id)?L("Klick entfernt den Halt","Click removes the stop"):BuildingName(b.Key):
-                lineMode==TransitMode.Ferry?L("Nur Fähranleger","Ferry piers only"):lineMode==TransitMode.Tram?L("Tram braucht Allee oder Boulevard","Trams need an avenue or boulevard"):L("Ein fertiges Gebäude wählen","Choose a finished building"),b!=null&&!ok);
+                lineMode==TransitMode.Metro?L("Nur U-Bahn-Stationen","Metro stations only"):lineMode==TransitMode.Rail?L("Nur Hochbahnhöfe","Rail stations only"):lineMode==TransitMode.Ferry?L("Nur Fähranleger","Ferry piers only"):lineMode==TransitMode.Tram?L("Tram braucht Allee oder Boulevard","Trams need an avenue or boulevard"):L("Ein fertiges Gebäude wählen","Choose a finished building"),b!=null&&!ok);
             if(!clicked||b==null)return;
             if(!ok){Warning(hint);return;}
             if(!lineStops.Remove(b.Id)&&lineStops.Count<16)lineStops.Add(b.Id);
@@ -315,6 +373,10 @@ namespace Flutwerk
         }
         // Einrasten: Knoten und Straßen zuerst, dann Winkel zur anliegenden Straße und Länge.
         Point SnapEnd(Point from,Point p){
+            if(!City.HasAccess&&City.HasInterchange&&roadMode==0&&City.Roads.All(r=>r.Outside)){
+                var suggested=Town.Gateway+new Point(0,248);
+                if((suggested-p).Squared<18*18)return suggested;
+            }
             var s=City.Snap(p);if((s-p).Squared>.0001f)return s;
             var d=p-from;float length=d.Length;if(length<4)return p;
             float angle=Atan2(d.Z,d.X);
@@ -353,6 +415,11 @@ namespace Flutwerk
             }
             if(!first.HasValue){
                 var s=City.Snap(p);bool ok=City.Land.Height(s)>=1.15f;
+                if(!City.Sandbox&&City.NeedsEntrance&&(s-Town.Gateway).Squared>.16f){
+                    Hint(L("Am gelben Ring der A 7 beginnen","Begin at the gold ring by the A 7"));
+                    if(clicked)Warning(hint);
+                    return;
+                }
                 d.Ring(City,s,Road.Widths[(int)roadType]*.5f+1.5f,1,ok?blue:red);
                 Hint(ok?L("Anfang der Straße anklicken","Click the start of the road"):L("Straßen beginnen an Land","Roads start on dry land"),!ok);
                 if(clicked){if(ok){first=s;SoundClick();}else Warning(hint);}
@@ -364,16 +431,17 @@ namespace Flutwerk
                 if(clicked&&(end-a).Length>8){bend=end;SoundClick();}return;
             }
             if(bend.HasValue)end=City.Snap(p);
-            if((end-lastPoint).Length>.55f||pending==null){
+            if(clicked||(end-lastPoint).Length>.55f||pending==null){
                 pending=City.Plan(a,bend??Point.Mix(a,end,.5f),end,roadType);lastPoint=end;
                 if(previewMesh)Destroy(previewMesh);previewMesh=null;
-                if(pending.Length>3){var geo=new Viaduct();geo.Add(City,pending,true);previewMesh=geo.Finish();}
             }
             bool good=pending.Error==null;
+            // Ein gültiger Klick baut gleich die echte Straße, eine Vorschau dafür wäre umsonst.
+            if(!previewMesh&&pending.Length>3&&!(clicked&&good)){var geo=new Viaduct();geo.Add(City,pending,true);previewMesh=geo.Finish();}
             if(previewMesh)view.Hologram(previewMesh,Matrix4x4.Translate(Vector3.up*.16f),good);
             d.Ring(City,end,pending.Half+1.5f,1,good?blue:red);
             string line=RoundToInt(pending.Length)+" m";
-            Hint(good?line+"  ·  "+Euros(pending.Cost)+(pending.BridgeLength>0?"\n"+L("davon Brücke ","bridge ")+RoundToInt(pending.BridgeLength)+" m":""):Say(pending.Error)+"\n"+line,!good);
+            Hint(good?line+"  ·  "+Euros(pending.Cost)+(City.Sandbox?"":"\n"+L("Danach ","Remaining ")+Euros(City.Money-pending.Cost))+(pending.BridgeLength>0?"\n"+L("davon Brücke ","bridge ")+RoundToInt(pending.BridgeLength)+" m":""):Say(pending.Error)+"\n"+line,!good);
             if(!clicked)return;
             if(!good){Warning(Say(pending.Error));return;}
             var road=pending;if(Execute(()=>City.AddRoad(road))){first=road.B;SoundClick();}
@@ -383,13 +451,13 @@ namespace Flutwerk
             view.Drape.Ring(City,p,brush,1,tone);
             if(!clear){
                 if(zoneChanged||(p-lastPoint).Length>2){zonePlan=City.Zoning(p,selectedKey,denseMode,brush);lastPoint=p;zoneChanged=false;}
-                foreach(var b in zonePlan)view.Drape.Plate(City,b.P,b.Front,b.Width-1,b.Depth-1,b.Y+.25f,new Color(tone.r,tone.g,tone.b,.62f));
+                foreach(var b in zonePlan)view.Drape.Plate(City,b.P,b.Front,b.Width-.6f,b.Depth-.6f,.3f,new Color(tone.r,tone.g,tone.b,.5f));
             }
             int n=clear?City.Lots.Count(b=>!b.Built&&(b.P-p).Squared<=brush*brush):zonePlan.Count;
             Hint(clear?L("Freigeben: ","De-zone: ")+n+L(" Grundstücke"," plots"):n>0?BuildingName(selectedKey)+": "+n+L(" neue Grundstücke"," new plots"):L("Bauland entsteht nur entlang von Straßen","Zones only appear along roads"));
             if(!clicked&&!(pointerHeld&&Time.unscaledTimeAsDouble>nextStroke))return;
             string key=clear?"":selectedKey;nextStroke=Time.unscaledTimeAsDouble+.12;
-            if(clicked)Execute(()=>City.Zone(p,key,denseMode,brush)>0);else if(City.Zone(p,key,denseMode,brush)>0)City.Refresh();
+            Stroke(()=>City.Zone(p,key,denseMode,brush)>0);
             zoneChanged=true;
         }
         void DistrictTool(Point p){
@@ -403,29 +471,36 @@ namespace Flutwerk
             Hint(ok?"320 €":L("Abstand zu Gebäuden und Straßen halten","Keep clear of roads and buildings"),!ok);
             if(clicked||ok&&pointerHeld&&Time.unscaledTimeAsDouble>nextStroke){
                 nextStroke=Time.unscaledTimeAsDouble+.4;
-                Execute(()=>City.Terraform(p,brush,selectedKey=="up"?2:selectedKey=="down"?-2:0));
+                Stroke(()=>City.Terraform(p,brush,selectedKey=="up"?2:selectedKey=="down"?-2:0));
             }
         }
         void RemoveTool(Point p){
             var b=PickLot(p);var r=b==null?City.Near(p,13,out _):null;
-            if(b!=null){view.Drape.Plate(City,b.P,b.Front,b.Width+1,b.Depth+1,b.Y+.3f,new Color(.95f,.3f,.24f,.55f));view.Drape.Frame(City,b.P,b.Front,b.Width+1.4f,b.Depth+1.4f,1,red);Hint(BuildingName(b.Key)+L(" abreißen"," – demolish")+(b.Service!=null?"\n+"+Euros(b.Service.Price/4):""),true);}
+            if(b!=null){view.Drape.Plate(City,b.P,b.Front,b.Width+1,b.Depth+1,.4f,new Color(.95f,.3f,.24f,.55f));view.Drape.Frame(City,b.P,b.Front,b.Width+1.4f,b.Depth+1.4f,1,red);Hint(BuildingName(b.Key)+L(" abreißen"," – demolish")+(b.Service!=null?"\n+"+Euros(b.Service.Price/4):""),true);}
             else if(r!=null){view.Drape.Road(r,0,r.Length,r.Half*2+1,new Color(.95f,.3f,.24f,.55f));Hint(r.Outside?L("Außenanschluss geschützt","Outside connection is protected"):r.Name+L(" abreißen"," – demolish")+"\n+"+Euros(r.Cost/5),true);}
             else Hint(L("Gebäude oder Straße anklicken","Click a building or road"));
             if(clicked&&(b!=null||r!=null))Execute(()=>City.Remove(b?.P??p));
         }
         void PlaceTool(Point p,Facility f){
-            if((p-lastPoint).Length>.4f||proposal==null&&proposalError==null){proposal=City.Preview(p,selectedKey,false,out proposalError);lastPoint=p;}
+            if(clicked||(p-lastPoint).Length>.4f||proposal==null&&proposalError==null){proposal=City.Preview(p,selectedKey,false,out proposalError);lastPoint=p;}
             bool ok=proposal!=null&&proposalError==null;
             if(proposal!=null){
                 view.Hologram(view.Library[f.Key],Matrix4x4.TRS(V(proposal.P,proposal.Y+.05f),CityRenderer.Facing(proposal.Front),Vector3.one),ok);
+                if(ok){
+                    view.Drape.Plate(City,proposal.P,proposal.Front,proposal.Width,proposal.Depth,.35f,new Color(.13f,.87f,.73f,.32f));
+                    var door=proposal.P+proposal.Front*(proposal.Depth*.5f);
+                    view.Drape.Segment(City,door,door+proposal.Front*4,2.1f,green);
+                    view.Drape.Ring(City,door,2.4f,.55f,green);
+                }
                 view.Drape.Frame(City,proposal.P,proposal.Front,proposal.Width+1,proposal.Depth+1,.8f,ok?blue:red);
-                if(f.Range>0)view.Drape.Ring(City,proposal.P,f.Range,2.4f,ok?blue:red);
+                if(f.Range>0)view.Drape.Ring(City,proposal.P,City.ServiceRange(f),2.4f,ok?blue:red);
                 if(f.Drain>0)view.Drape.Ring(City,proposal.P,f.Drain,2,ok?blue:red);
             }else view.Drape.Ring(City,p,8,1,red);
-            Hint(ok?FacilityText(f).name+"\n"+Euros(f.Price):Say(proposalError),!ok);
+            string budget=City.Sandbox?"":"\n"+L("Danach ","Remaining ")+Euros(City.Money-f.Price);
+            Hint(ok?FacilityText(f).name+"   ·   "+Euros(f.Price)+"\n"+f.W+" × "+f.D+" m   ·   "+Euros(f.Upkeep)+L(" / Tag"," / day")+budget:Say(proposalError),!ok);
             if(!clicked)return;
             if(!ok){Warning(Say(proposalError));return;}
-            var lot=proposal;if(Execute(()=>{City.Insert(lot);return true;}))SoundClick();proposalError=null;
+            var lot=proposal;if(Execute(()=>City.Insert(lot)))SoundClick();proposalError=null;
         }
         Lot PickLot(Point ground){
             var ray=eye.ScreenPointToRay(pointer);Lot hit=null;float best=float.MaxValue;

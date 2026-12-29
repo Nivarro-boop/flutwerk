@@ -9,9 +9,15 @@ def gable(m, w, h, d, x, y, z, roof, wall, along='x', over=.45, t=.16):
     ax = along == 'x'; L, D = (w, d) if ax else (d, w); a, b = L / 2 + over, D / 2 + over; e = h * over / (D / 2)
     P = (lambda u, v, q: (x + u, y + v, z + q)) if ax else (lambda u, v, q: (x + q, y + v, z - u))
     for s in (1, -1):
-        o = [P(-a * s, -e + t, b * s), P(a * s, -e + t, b * s), P(a * s, h + t, 0), P(-a * s, h + t, 0)]; m.face(o, roof)
+        o = [P(-a * s, -e + t, b * s), P(a * s, -e + t, b * s), P(a * s, h + t, 0), P(-a * s, h + t, 0)]; m.face(o, roof, 10)
         i = [P(-a * s, -e, b * s), P(a * s, -e, b * s), P(a * s, h, 0), P(-a * s, h, 0)]; m.face(i[::-1], TRIM)
         m.face([i[0], i[1], o[1], o[0]], TRIM); m.face([i[1], i[2], o[2], o[1]], TRIM); m.face([i[3], i[0], o[0], o[3]], TRIM)
+    m.tube([P(-a,h+t,0),P(a,h+t,0)],.128,roof,8)
+    for side in (-1,1):
+        m.tube([P(-a,-e,b*side),P(a,-e,b*side)],.085,'#576267',7)
+        if L>4 and h>1.5:
+            u=side*(L*.5-.31)
+            m.tube([P(u,-e,b*side),P(u,-e-.36,D*.5*side),P(u,G-y+.18,D*.5*side)],.067,'#667579',7)
     m.face([P(L / 2, 0, D / 2), P(L / 2, 0, -D / 2), P(L / 2, h, 0)], wall); m.face([P(-L / 2, 0, -D / 2), P(-L / 2, 0, D / 2), P(-L / 2, h, 0)], wall)
     return m
 
@@ -19,7 +25,7 @@ def hip(m, w, h, d, x, y, z, roof, over=.5, ridge=None):
     """Walmdach."""
     a, b = w / 2 + over, d / 2 + over; r = max(0.05, (w - d) / 2) if ridge is None else ridge
     c = [(x - a, y, z + b), (x + a, y, z + b), (x + a, y, z - b), (x - a, y, z - b)]; R, L = (x + r, y + h, z), (x - r, y + h, z)
-    m.face([c[0], c[1], R, L], roof); m.face([c[2], c[3], L, R], roof); m.face([c[1], c[2], R], roof); m.face([c[3], c[0], L], roof); m.face(c[::-1], TRIM); return m
+    m.face([c[0], c[1], R, L], roof,10); m.face([c[2], c[3], L, R], roof,10); m.face([c[1], c[2], R], roof,10); m.face([c[3], c[0], L], roof,10); m.face(c[::-1], TRIM); return m
 
 def vault(m, w, h, d, x, y, z, color, skin=0, along='x', n=8, wall=None):
     """Tonnendach."""
@@ -36,8 +42,11 @@ def win(m, x, y, z, w=1.1, h=1.4, rot=0, frame=TRIM, sill=True):
     q = [(-a, -.12), (a, -.12), (a, h + .12), (-a, h + .12)]
     m.face([P(*p, f) for p in q], frame)
     for i in range(4): u, v = q[i], q[(i + 1) % 4]; m.face([P(*u, 0), P(*v, 0), P(*v, f), P(*u, f)], frame)
-    c = (m.r.randrange(2, 60) * 2.6 + 1.3, m.r.randrange(3, 40) * 3.1 + 1.65)
-    for q0, q1 in ((-w / 2, -.04), (.04, w / 2)): m.face([P(q0, 0, f + .02), P(q1, 0, f + .02), P(q1, h, f + .02), P(q0, h, f + .02)], '#b4c6cc', 1, [c] * 4)
+    c = (m.r.randrange(2,60),m.r.randrange(3,40))
+    for q0,q1 in ((-w/2,-.032),(.032,w/2)):
+        m.face([P(q0,0,f+.02),P(q1,0,f+.02),P(q1,h,f+.02),P(q0,h,f+.02)],'#5d7782',14,[(c[0]+u,c[1]+v) for u,v in ((0,0),(.5,0),(.5,1),(0,1))])
+    if h>1.22:
+        m.face([P(-w/2,h*.74,f+.04),P(w/2,h*.74,f+.04),P(w/2,h*.74+.05,f+.04),P(-w/2,h*.74+.05,f+.04)],frame)
     if sill: m.face([P(-a - .1, -.12, f + .16), P(a + .1, -.12, f + .16), P(a + .1, -.12, 0), P(-a - .1, -.12, 0)], frame)
     return m
 
@@ -46,9 +55,26 @@ def row(m, cx, cz, L, n, y, w=1.1, h=1.4, rot=0, frame=TRIM, sill=True):
     return m
 
 def path(m, w, d, x, z, color=PAVE, y=G, h=.06): return m.box(w, h, d, x, y, z, color)
-def hedge(m, w, x, z, d=.6, h=.9): return m.box(w, h, d, x, G, z, m.r.choice(['#54774a', '#5f8450', '#4c7046']), bev=.12)
+def hedge(m,w,x,z,d=.6,h=.9):
+    leaf=m.r.choice(['#537443','#586f36','#44653b'])
+    m.box(w,.66*h,d,x,G,z,leaf,6,bev=.1)
+    rng=random.Random(m.name+str(x))
+    n=max(1,round(w/.54))
+    for j in range(n):
+        xx=x+((j+.5)/n-.5)*w
+        m.blob(.421,xx,G+h*rng.uniform(.59,.71),z+rng.uniform(-.08,.08),rng.choice(LEAF),1,.82,.16)
+    return m
 def shrub(m, x, z, r=.6, y=G): return m.blob(r, x, y + r * .5, z, m.r.choice(LEAF))
-def ac(m, x, y, z, w=2.2, d=1.6): return m.box(w, 1.1, d, x, y, z, '#a7adab', bev=.08).cyl(.5, .5, .12, x, y + 1.1, z, DARK, 8)
+def ac(m,x,y,z,w=2.2,d=1.6):
+    m.box(w,.97,d,x,y,z,'#8e9490',bev=.052)
+    m.box(w+.06,.095,d+.055,x,y+.978,z,'#b3b6b0')
+    m.cyl(.553,.547,.093,x,y+1.073,z,'#4e5659',14,top='#293132')
+    m.cyl(.158,.129,.072,x,y+1.163,z,'#80888b',10)
+    for j in range(5):
+        a=j*TAU/5
+        m.box(.14,.04,.366,x+sin(a)*.321,y+1.168,z+cos(a)*.321,'#868e8d',rot=a+.31)
+    for j in range(4):m.box(w*.77,.063,.042,x,y+.24+j*.16,z+d*.5,'#4f5b5e')
+    return m
 def solar(m, x, y, z, w, d, rot=0, tilt=.45):
     s, k = sin(rot), cos(rot); P = lambda lx, ly, lz: (x + lx * k + lz * s, y + ly, z - lx * s + lz * k); a, b = w / 2, d / 2; hi = d * tilt
     m.face([P(-a, .12, b), P(a, .12, b), P(a, hi + .12, -b), P(-a, hi + .12, -b)], '#2b4a6b'); m.face([P(a, .06, b), P(-a, .06, b), P(-a, hi + .06, -b), P(a, hi + .06, -b)], '#8e9698')
@@ -58,7 +84,8 @@ def solar(m, x, y, z, w, d, rot=0, tilt=.45):
     for t in (0, .5, 1): m.face([P(-a, .14 + hi * t - .02, b - d * t + .04), P(a, .14 + hi * t - .02, b - d * t + .04), P(a, .16 + hi * t, b - d * t - .04), P(-a, .16 + hi * t, b - d * t - .04)], '#c9d3d6')
     return m
 def car(m, x, z, rot=0, color=None):
-    c = color or m.r.choice(['#d9562f', '#2f8f83', '#f1ede4', '#3d6f9e', '#5b6670', '#8f9ea1']); return m.box(1.75, .62, 4, x, G + .28, z, c, rot=rot, bev=.1).box(1.5, .55, 2.1, x, G + .9, z, '#2b3a42', top=c, rot=rot, taper=.8)
+    c=color or m.r.choice(['#943d30','#3d655f','#d8d6ca','#32475e','#676a69','#8d999e'])
+    return pkw(m,x,z,rot,c,parkend=True)
 def para(m, x, z, color, y=G): return m.lathe([(1.45, y + 2.0), (.05, y + 2.65)], x, z, color, 8, smooth=False).tube([(x, y, z), (x, y + 2.2, z)], .05, TRIM, 4, cap=False).cyl(.55, .55, .08, x, y + .72, z, '#efe8da', 8)
 def bench(m, x, z, rot=0): return m.box(1.9, .1, .55, x, G + .42, z, WOOD, rot=rot).box(1.7, .4, .35, x, G, z, DARK, rot=rot)
 def lamp(m, x, z, h=4): return m.tube([(x, G, z), (x, G + h, z)], .08, '#3f5661', 5).box(.42, .3, .42, x, G + h, z, '#fff0c8', 2)
@@ -67,7 +94,16 @@ def rail(m, x0, z0, x1, z1, y, color=METAL, h=1.0):
     for i in range(n + 1): t = i / n; m.tube([(x0 + (x1 - x0) * t, y, z0 + (z1 - z0) * t), (x0 + (x1 - x0) * t, y + h, z0 + (z1 - z0) * t)], .045, color, 4, cap=False)
     return m
 def parapet(m, w, d, x, y, z, color=TRIM, top='#8e8a82', h=.7): return m.box(w + .4, h, d + .4, x, y, z, color).box(w - .3, .04, d - .3, x, y + h, z, top)
-def door(m, x, z, w=1.2, h=2.2, rot=0, color='#6a4334'): return m.box(w + .3, h + .15, .16, x, G, z, TRIM, rot=rot).box(w, h, .24, x, G, z, color, rot=rot)
+def door(m,x,z,w=1.2,h=2.2,rot=0,color='#6a4334'):
+    s,k=sin(rot),cos(rot)
+    def part(a,b,u,v,tone,depth):
+        m.box(a,b,.05,x+u*k+s*depth,G+v,z-u*s+k*depth,tone,rot=rot)
+    m.box(w+.25,h+.128,.18,x,G,z,TRIM,rot=rot).box(w,h,.245,x,G,z,color,rot=rot)
+    part(w*.68,h*.374,0,h*.543,'#344c55',.125)
+    part(w*.68,.055,0,h*.719,TRIM,.153)
+    part(.056,.2,-w*.388,h*.438,'#c6ba96',.165)
+    part(.179,.033,-w*.34,h*.49,'#c6ba96',.208)
+    return m
 def gate(m, x, z, w, h, color='#66757a', y=G):
     m.box(w + .5, h + .25, .2, x, y, z, TRIM).box(w, h, .3, x, y, z, color)
     for i in range(1, 5): m.box(w, .06, .36, x, y + i * h / 5, z, DARK)
@@ -143,13 +179,44 @@ def haus(lvl, v):
         door(m, x + w * .3, zf + .04, 1.2, 2.3, 0, '#8a6a48'); m.box(w * .5, .22, 2.4, x + w * .22, G + 2.85, zf + 1, TRIM).box(.14, 2.85, .14, x + w * .44, G, zf + 2, DARK); path(m, w * .5, 2.4, x + w * .22, zf + 1.2, '#cfc7b6', h=.16)
         if lvl > 3: rail(m, x - w * .1 - w * .36, zf - .15, x - w * .1 + w * .36, zf - .15, G + 3.35, '#cfd8d8', .8)
         if lvl == 5: solar(m, X2, G + 6.7, Z2 - 1, W2 * .7, 1.8, 0, .4); m.blob(.7, x + w * .4, G + 3.8, z + d * .3, r.choice(LEAF))
+    # Small attic dormers on the inland slopes. Roof planes overlap the
+    # main gable at the back, leaving an actual shadowed window recess.
+    if not modern and v in (0,3,5) and lvl!=5:
+        for xx in (x-w*.25,x+w*.25) if w>=8.4 else (x-w*.215,):
+            yy=G+h+rh*.27
+            zz=z+d*.31
+            m.box(1.55,1.54,1.63,xx,yy-.24,zz-.41,wall)
+            gable(m,1.55,.51,1.78,xx,yy+1.29,zz-.41,roof,wall,'z',.165,.094)
+            win(m,xx,yy+.31,zz+.405,.871,.73)
+    if not modern:
+        for xx in (x-.31*w,x+.31*w):
+            m.box(1.72,.201,.276,xx,G+.773,zf+.171,'#86563c')
+            for j in range(4):
+                m.blob(.178,xx-.55+j*.36,G+1.017,zf+.192,LEAF[j],1,.85,.12)
+                m.blob(.084,xx-.52+j*.36,G+1.14,zf+.213,['#f2b987','#d35553','#d5d6b3'][v%3],1)
+        m.box(.24,.273,.17,x+.79,G+1.81,zf+.11,'#3b4544')
+        m.box(.17,.18,.13,x+.79,G+1.86,zf+.186,'#ffe7c0',2)
+    # Letterbox, timber posts and a garden fence.
+    m.box(.092,1.08,.092,x+.912,G,10.36,'#464845')
+    m.box(.434,.328,.25,x+.912,G+.87,10.36,'#33444d',bev=.026)
+    m.box(.315,.036,.027,x+.912,G+1.074,10.491,'#bbc1bd')
+    for j in range(8):
+        m.box(.102,1.03,.102,-7.327,G,-10.9+j*2.94,'#706250')
+    for yy in (.295,.81):
+        m.box(.07,.105,20.7,-7.327,G+yy,-.59,'#927b5e')
+    for j in range(7):
+        a=x+(-1 if v%2 else 1)*(1.56+j*.32)
+        m.blob(.275,a,G+.2,9.3-.18*sin(j),LEAF[(j+v)%5],1,1.19,.25)
+        m.blob(.135,a,G+.51,9.3-.18*sin(j),['#f5cb6a','#b65154','#bf9268'][v%3],1,.91)
     # Garage, Garten, Zaun
     gx = x - s * (w / 2 + 1.55)
     if lvl > 1 and v != 5:
         m.box(3, 2.55, 5.4, gx, G, z + .4, wall if not modern else '#cfc7b6'); (m.box(3.3, .2, 5.7, gx, G + 2.55, z + .4, roof if not modern else TRIM)); gate(m, gx, z + 3.12, 2.4, 2.05, '#d9d3c5'); path(m, 2.6, 11.4 - z - 3.4, gx, (11.4 + z + 3.2) / 2, '#a9a396')
         if lvl > 2: car(m, gx, 7.6, 0)
     else: m.box(2.2, 1.9, 1.8, -5.6 if x >= 0 else 5.4, G, -8.6, WOOD); gable(m, 2.2, .7, 1.8, -5.6 if x >= 0 else 5.4, G + 1.9, -8.6, '#5b6670', WOOD, 'x', .15, .08)
-    path(m, 1.4, 11.4 - zf, x, (11.4 + zf) / 2, '#c9c2b2')
+    path(m, 1.4, 11.47 - zf, x, (11.47 + zf) / 2, '#bdb8ac')
+    for n in range(1,int(11.45-zf)):
+        m.box(1.398,.009,.019,x,G+.06,n+zf,'#686d6b')
     if lvl > 3: path(m, 5.6, 3.5, x, -9.3, '#e5dcc8', h=.12); m.box(4.8, .05, 2.7, x, G + .12, -9.3, '#5fb4c4')
     elif lvl > 2: path(m, 4, 2, x, z - d / 2 - 1, '#c9a98a', h=.12); para(m, x - 1, z - d / 2 - 1.4, '#e0a82e')
     for a, b in ((-7.1, x - 1), (x + 1, 7.1)):

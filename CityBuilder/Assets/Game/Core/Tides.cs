@@ -54,15 +54,19 @@ namespace Flutwerk
                 if(k<N*(N-1))Spread(k+N);
             }
         }
-        public void Drain(Town t,Lot pump,float radius)
+        public bool Drain(Town t,Lot pump,float radius)
         {
+            bool changed=false;
             int x=CellAt(pump.P.X),z=CellAt(pump.P.Z),r=(int)Ceiling(radius/Cell);
             for(int j=Max(0,z-r);j<=Min(N-1,z+r);j++)
             for(int i=Max(0,x-r);i<=Min(N-1,x+r);i++){
                 int q=j*N+i;
-                if(t.Land.Grid[q]>.1f&&last-t.Land.Grid[q]<=1.6f&&
-                   new Point(i*Cell-Half-pump.P.X,j*Cell-Half-pump.P.Z).Squared<=radius*radius)wet[q]=0;
+                if(wet[q]!=0&&t.Land.Grid[q]>.1f&&last-t.Land.Grid[q]<=1.6f&&
+                   new Point(i*Cell-Half-pump.P.X,j*Cell-Half-pump.P.Z).Squared<=radius*radius){
+                    wet[q]=0;changed=true;
+                }
             }
+            return changed;
         }
         public void Invalidate(){last=float.NaN;}
     }
@@ -78,7 +82,7 @@ namespace Flutwerk
             if(roll>=.95f&&interval==0&&hour>=48)return 3;
             return roll<.48f?0:roll<.73f?1:hour/(24*30)%4==3?4:2;
         }
-        public bool BarrierActive=>Lots.Exists(l=>l.Key=="sperrwerk"&&l.Built&&!l.Fire&&l.Damage<85&&Graph.Connected(l.StreetId));
+        public bool BarrierActive=>Lots.Exists(l=>l.Key=="sperrwerk"&&l.Built&&!l.Fire&&l.Damage<85&&Graph.Connected(l.StreetId,l.S));
         public float LevelAt(float hour)
         {
             int h=(int)Floor(hour);

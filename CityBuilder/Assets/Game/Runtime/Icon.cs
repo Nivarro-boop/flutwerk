@@ -11,6 +11,7 @@ namespace Flutwerk
     public sealed class Icon:VisualElement
     {
         static readonly Dictionary<string,string> art=new Dictionary<string,string>{
+            ["search"]="S c 2.4 O 10 10 6.7|S c 2.8 M15 15 L21 21",
             ["cursor"]="F c M5 3 L19.5 12 L12.7 13.3 L16.2 20 L13.3 21.4 L9.9 14.7 L5 19 Z",
             ["road"]="F #7f8da0 M8.8 3 L15.2 3 L21.5 21 L2.5 21 Z|F #ffffff M11.5 4.4 L12.5 4.4 L12.7 7.6 L11.3 7.6 Z|F #ffffff M11.2 9.8 L12.8 9.8 L13.1 13.8 L10.9 13.8 Z|F #ffffff M10.7 16 L13.3 16 L13.7 20.4 L10.3 20.4 Z",
             ["zone"]="F #6bcf73 R3 3 8.2 8.2 1.6|F #53a7f2 R12.8 3 8.2 8.2 1.6|F #f2bd4a R3 12.8 8.2 8.2 1.6|F #b08cf0 R12.8 12.8 8.2 8.2 1.6",

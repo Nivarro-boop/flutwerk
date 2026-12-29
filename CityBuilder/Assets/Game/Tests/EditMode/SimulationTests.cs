@@ -17,7 +17,9 @@ namespace Flutwerk.Tests
         [TestCase(2,907)]
         public void EntryRoadIsDry(int map,int seed){
             var t=New(seed,map);t.Start(false,false);
-            var road=t.Roads.Single();
+            var road=t.Roads.Single(r=>r.Region==RegionalRoad.Feeder);
+            Assert.AreEqual(2,t.Roads.Count(r=>r.Region==RegionalRoad.Main));
+            Assert.AreEqual(4,t.Roads.Count(r=>r.Region==RegionalRoad.Slip));
             Assert.IsTrue(road.Outside);
             Assert.AreEqual(0,road.BridgeLength);
             Assert.Greater(road.Ground.Min(),1.15f);

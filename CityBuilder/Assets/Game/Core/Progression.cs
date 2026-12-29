@@ -135,6 +135,7 @@ namespace Flutwerk
         void RecordDay()
         {
             void Sample(List<int> history,int value){history.Add(value);if(history.Count>90)history.RemoveAt(0);}
+            Sample(PriceHistory,HousingPrice());Sample(NetHistory,(int)Round(Balance));
             Sample(History,People.Count); Sample(CashHistory,(int)Round(Money)); Sample(MoodHistory,(int)Round(Happiness));
             DailyExports=ExportsToday; ExportsToday=0;
             LastRiders=0;

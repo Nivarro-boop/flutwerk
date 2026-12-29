@@ -5,15 +5,65 @@ namespace Flutwerk
 {
     public sealed partial class Town
     {
+        public static Town Westkai(Dictionary<string,Facility> catalog,bool populated=true){
+            var t=new Town(catalog);t.Start(false,true);
+            var road=t.Plan(Town.Gateway,new Point(-336,-42),new Point(-336,300),Street.Allee);
+            if(!t.AddRoad(road))throw new InvalidOperationException(t.Status);
+            Lot Add(string key,int distance,int side){
+                var lot=t.Proposal(road,distance,side,key,false,out var error);
+                if(error!=null||!t.Insert(lot))throw new InvalidOperationException(key+" "+(error??t.Status));
+                return lot;
+            }
+            Add("airport",95,-1);Add("stadion",236,-1);
+            var one=Add("bahnhof",365,-1);var two=Add("bahnhof",590,-1);
+            var u=Add("metro",170,1);var v=Add("metro",510,1);
+            Add("waerme",40,1);Add("turm",86,1).Level=2;Add("filter",131,1);
+            Add("schutzraum",310,1);Add("wache",342,1);
+            for(int i=0;i<6;i++){
+                var site=Add(i%2==0?"R":"C",380+18*i,1);
+                if(i==0||i==5)site.Level=2;else site.Progress=i*.20f;
+            }
+            t.Refresh();
+            if(!t.CreateLine(TransitMode.Rail,new[]{one.Id,two.Id})||!t.CreateLine(TransitMode.Metro,new[]{u.Id,v.Id}))
+                throw new InvalidOperationException(t.Status);
+            t.PaintDistrict(one.P,80,District.Port);t.RenameQuarter(Town.BlockAt(one.P),"Westkai");
+            t.TrafficClock=12;t.Refresh();t.EstimateBudget();
+            t.Name="Westkai";
+            if(!populated)return t;
+
+            Road Avenue(Point start,Point end){
+                var r=t.Plan(start,Point.Mix(start,end,.5f),end,Street.Allee);
+                if(!t.AddRoad(r))throw new InvalidOperationException(t.Status);
+                return r;
+            }
+            var west=Avenue(new Point(-426,-285),new Point(-426,280));
+            foreach(int z in new[]{-180,-100,199})Avenue(new Point(-426,z),new Point(-336,z));
+            foreach(int side in new[]{-1,1})for(int i=12;i<550;i+=16){
+                string key=i<40?"I":i%3==0?"C":"R";
+                var lot=t.Proposal(west,i,side,key,false,out var error);
+                if(error!=null||!t.Insert(lot))continue;
+                lot.Level=2;
+            }
+            Add("recycling",630,1);Add("schule",546,1);Add("praxis",238,1);
+            t.PaintDistrict(new Point(-426,14),88,District.Garden);
+            t.RenameQuarter(BlockAt(new Point(-426,14)),"Deichgärten");
+            t.Refresh();
+            for(int i=0;i<42;i++)t.Hour(false);
+            // Start the playable district at midday with traffic already moving.
+            for(int i=0;i<8;i++){t.Hour();for(int j=0;j<20;j++){t.HourFraction=j/20f;t.Move(.36f);}t.HourFraction=0;}
+            t.Announcements.Clear();t.Status="";t.Refresh();t.EstimateBudget();
+            return t;
+        }
+
         public void Start(bool demo,bool free){
-            Sandbox=true;
-            void StreetLine(float x,float z,float u,float v,Street type,bool outside=false){
+            if(Roads.Count!=0)throw new InvalidOperationException();
+            Sandbox=true;Progression=!free;
+            void StreetLine(float x,float z,float u,float v,Street type){
                 var a=new Point(x,z);var b=new Point(u,v);
                 var r=Plan(a,Point.Mix(a,b,.5f),b,type);
-                r.Outside=outside;
                 if(!AddRoad(r))throw new InvalidOperationException(a+" → "+b+" "+r.Error);
             }
-            StreetLine(-336,-1012,-336,-384,Street.Schnellstrasse,true);
+            BuildInterchange();
             if(!demo){Sandbox=free;Refresh();return;}
             StreetLine(-336,-384,-336,352,Street.Allee);
             StreetLine(-470,0,478,0,Street.Allee);
@@ -30,7 +80,7 @@ namespace Flutwerk
                 for(int radius=0;radius<240;radius+=9)
                 for(int i=0;i<20;i++){
                     var b=Preview(new Point(x+radius*MathF.Cos(i*.31416f),z+radius*MathF.Sin(i*.31416f)),key,false,out var error);
-                    if(error==null){Insert(b);return;}
+                    if(error==null){InsertPrepared(b);return;}
                 }
             }
             Place("waerme",-404,-273);Place("gas",-378,-294);Place("turm",-304,-296);
@@ -50,7 +100,7 @@ namespace Flutwerk
                 bool dense=core && rand<.74f;
                 var b=Proposal(r,s,side,key,dense,out var error);
                 if(error!=null)continue;
-                Insert(b);b.Level=dense?1+(int)(Landscape.Hash(b.Id,14,Land.Seed)*4):1+(int)(rand*3);
+                InsertPrepared(b);b.Level=dense?1+(int)(Landscape.Hash(b.Id,14,Land.Seed)*4):1+(int)(rand*3);
                 if(dense && b.Key=="O" && b.Id%5==1)b.Level=5;
                 if(b.Home){
                     int size=(int)(b.Capacity*(.37f+rand*.35f));

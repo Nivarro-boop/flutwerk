@@ -33,6 +33,7 @@ namespace Flutwerk
     public sealed class Landscape
     {
         public const int Half=1024, Cell=4, Side=2*Half/Cell+1;
+        public const float Deepest=-16; // tiefer lässt sich nicht graben
         public readonly int Seed, Map;
         public readonly float[] Grid = new float[Side*Side];
         public readonly List<Brush> Changes=new List<Brush>();
@@ -102,7 +103,7 @@ namespace Flutwerk
                 float d=(new Point(i*Cell-Half,j*Cell-Half)-brush.At).Length;
                 float weight=1-Smooth(0,brush.Radius,d);
                 int k=i+j*Side;
-                Grid[k]=Clamp(Grid[k]+weight*(brush.Height==0?center-Grid[k]:brush.Height),-16,160);
+                Grid[k]=Clamp(Grid[k]+weight*(brush.Height==0?center-Grid[k]:brush.Height),Deepest,160);
             }
         }
     }

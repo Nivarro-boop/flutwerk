@@ -25,12 +25,14 @@ namespace Flutwerk
                 if(street.Type!=Street.Einbahn||m.s>=service.S)Offer(m.node,Abs(m.s-service.S));
             while(queue.Count>0){
                 var j=queue.Dequeue();
-                foreach(var e in j.Exits)if(e.Link.Type!=Street.Radweg)Offer(e.End,costs[j]+e.Length);
+                foreach(var e in j.Exits)if(e.Link.Type!=Street.Radweg&&!e.Link.Flooded)Offer(e.End,costs[j]+e.Length);
             }
             return costs;
         }
         public float ServiceDistance(Lot service,Lot target)
         {
+            if(service?.Service==null||target==null||Link(service.StreetId)?.Flooded!=false||Link(target.StreetId)?.Flooded!=false)
+                return float.PositiveInfinity;
             var costs=Reach(service);var r=Link(target.StreetId);
             float best=r.Id==service.StreetId&&(r.Type!=Street.Einbahn||target.S>=service.S)?
                 Abs(target.S-service.S):float.PositiveInfinity;
@@ -41,13 +43,15 @@ namespace Flutwerk
             return best;
         }
         public static bool Operational(Lot f)=>f.Built&&f.Linked&&!f.Fire&&f.Supply[0]&&f.WaterDepth<=.15f&&f.Damage<85;
+        public float ServiceRange(Facility service,int level=1)=>
+            service.Range*(level==2?1.4f:1)*(.6f+.4f*Fund(service));
         public float Coverage(Lot b,string cover)
         {
             if(!b.Linked)return 0;
             float best=0;
             foreach(var f in Services){
                 if(f.Service.Cover!=cover||!Operational(f))continue;
-                float radius=f.Service.Range*(f.Level==2?1.4f:1)*(.6f+.4f*Fund(f.Service));
+                float radius=ServiceRange(f.Service,f.Level);
                 if(radius<=0||(b.P-f.P).Squared>(radius+70)*(radius+70))continue;
                 float staff=f.Capacity==0?1:.6f+.4f*f.Staff/f.Capacity;
                 float quality=(1-ServiceDistance(f,b)/radius)*staff;

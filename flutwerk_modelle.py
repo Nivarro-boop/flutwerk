@@ -4,7 +4,7 @@
 #
 # Maße in Metern und in Spielkoordinaten: x rechts, y oben, +z zur Straße, y=0 Boden.
 # Jede Fläche trägt eine Farbe (mit eingebackener Umgebungsverdeckung) und eine Oberflächenart
-# ("Skin", siehe src/render/models.ts), die als Materialname s0…s5 exportiert wird:
+# ("Skin", siehe ArchitectureLook.hlsl), die als Materialname s0…s15 exportiert wird:
 # 0 matt, 1 Fensterraster, 2 leuchtet nachts, 3 Schaufenster, 4 Glasfassade, 5 Glas mit warmem Innenlicht
 import bpy, bmesh, math, random, time
 from math import sin, cos, pi, hypot
@@ -18,6 +18,7 @@ START = time.time()
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
+bpy.context.preferences.filepaths.save_version=0
 
 def lin(h):
     """Hexfarbe → linear, wie THREE.Color im Spiel."""
@@ -25,7 +26,7 @@ def lin(h):
     return tuple(c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in v)
 
 MATS = []
-for i in range(6):
+for i in range(16):
     m = bpy.data.materials.new(f"s{i}")
     m.use_nodes = True
     nt = m.node_tree
@@ -38,7 +39,7 @@ for i in range(6):
     MATS.append(m)
 
 G = 0.2
-LAWN, PAVE, LEAF = '#87a860', '#b9b2a4', ['#5c8f4f', '#78a052', '#4c7f56', '#86ad5a']
+LAWN, PAVE, LEAF = '#738657', '#a6a296', ['#4f7639','#688045','#395e3d','#798c42','#52713c']
 MODELS = []
 
 class Model:
@@ -54,6 +55,7 @@ class Model:
         vs = vs or [self.bm.verts.new((p[0], -p[2], p[1])) for p in pts]
         try: f = self.bm.faces.new(vs)
         except ValueError: return None
+        if skin==0 and color in LEAF: skin=6
         f.material_index = skin; f.smooth = smooth; f[self.col] = lin(color)
         if uv:
             for l, q in zip(f.loops, uv): l[self.uv].uv = (q[0], q[1])
@@ -68,11 +70,11 @@ class Model:
         fs = []
         for (i, j), L in (((0, 1), w), ((1, 2), d), ((2, 3), w), ((3, 0), d)):
             fs.append(self.face(None, color, skin, [(0, 0), (L, 0), (L, h), (0, h)], vs=[vs[i], vs[j], vs[j + 4], vs[i + 4]]))
-        fs.append(self.face(None, top or color, 2 if skin == 2 else 0, vs=[vs[4], vs[5], vs[6], vs[7]]))
+        fs.append(self.face(None, top or color, skin if skin in (2,8,12) else 0, vs=[vs[4], vs[5], vs[6], vs[7]]))
         fs.append(self.face(None, color, 0, vs=[vs[3], vs[2], vs[1], vs[0]]))
         if bev:
             es = {e for f in fs for e in f.edges}
-            bmesh.ops.bevel(self.bm, geom=list(es), offset=bev, segments=1, affect='EDGES', profile=0.5)
+            bmesh.ops.bevel(self.bm, geom=list(es), offset=bev, segments=2 if self.name.startswith('auto') else 1, affect='EDGES', profile=0.5)
         return self
 
     def lathe(self, prof, x, z, color, seg=20, skin=0, smooth=True, cap=None, sx=1.0, sz=1.0, tint=None):
@@ -142,25 +144,59 @@ class Model:
         for v in ret['verts']:
             k = 1 + (self.r.random() - 0.5) * 2 * jit; c = v.co.copy()
             v.co = Vector((x + (c.x * cos(a) - c.y * sin(a)) * k, -z + (c.x * sin(a) + c.y * cos(a)) * k, y + c.z * sy * k))
-        for f in {f for v in ret['verts'] for f in v.link_faces}: f[self.col] = lin(color); f.smooth = sub > 1; f.material_index = 0
+        for f in {f for v in ret['verts'] for f in v.link_faces}: f[self.col] = lin(color); f.smooth = True; f.material_index = 6 if color in LEAF else 0
         return self
 
     def tree(self, x, z, s=1.0, y=G, color=None):
         c = color or self.r.choice(LEAF)
-        self.tube([(x, y - .2, z), (x, y + 2.2 * s, z)], .2 * s, '#6f5340', 5, r1=.13 * s, cap=False)
-        self.blob(1.7 * s, x, y + 3.1 * s, z, c); return self.blob(1.15 * s, x + .5 * s, y + 4.4 * s, z - .3 * s, c)
+        # Branches and overlapping lobes. Dedicated random stream keeps the
+        # placement of surrounding buildings stable when foliage is refined.
+        save=self.r.getstate()
+        self.tube([(x,y-.2,z),(x+.07*s,y+1.35*s,z),(x-.08*s,y+3.75*s,z)], .154*s, '#594639', 7, r1=.048*s,cap=False)
+        for j in range(6):
+            a=j*2.39996;u=cos(a)*s;v=sin(a)*s
+            h=y+(2.6+j*.27)*s
+            self.tube([(x,y+(1.3+.14*j)*s,z),(x+u*.78,h-.52*s,z+v*.78),(x+u,h,z+v)],.075*s,'#685343',5,r1=.024*s,cap=False)
+            self.blob((.89+j%2*.18)*s,x+u*.9,h,z+v*.9,c if j%2 else LEAF[j%len(LEAF)],1,1.08,.22)
+        self.blob(1.21*s,x-.28*s,y+4.34*s,z+.13*s,c,2,1.04,.18)
+        # Individual three-leaf sprays break up the tree silhouette. The forest
+        # and garden trees share scale but use different triangle budgets.
+        n=34 if self.name=='baum1' else 58
+        for j in range(n):
+            angle=j*2.39996;u=cos(angle);v=sin(angle);height=self.r.uniform(2.42,5.47)
+            radius=1.81*math.sqrt(max(0,1-((height-3.68)/1.94)**2))*self.r.uniform(.78,1.14)
+            a=x+radius*u*s;b=y+height*s;d=z+radius*v*s
+            for k in range(2 if self.name!='baum1' else 1):
+                leaf=self.r.choice(LEAF)
+                w=s*self.r.uniform(.21,.41)
+                o=angle+(.78 if k else -.78)
+                U=cos(o)*w;V=sin(o)*w
+                p0=(a-U,b-.27*s,d-V);p1=(a+V,b+.11*s,d-U)
+                p2=(a+U,b+.36*s,d+V);p3=(a-V,b-.02*s,d+U)
+                self.face([p0,p1,p2,p3],leaf,6)
+                self.face([p3,p2,p1,p0],leaf,6)
+        self.r.setstate(save)
+        return self
 
     def ground(self, w, d, color, cell=2.4):
         """Sockel bis 3 m unter den Boden, oben fein unterteilt, damit Kontaktschatten sichtbar werden."""
         a, b = w / 2, d / 2
         for p, q in (((-a, b), (a, b)), ((a, b), (a, -b)), ((a, -b), (-a, -b)), ((-a, -b), (-a, b))):
             self.face([(p[0], -3, p[1]), (q[0], -3, q[1]), (q[0], G, q[1]), (p[0], G, p[1])], '#9a948a')
-        return self.surf(lambda u, v: (-a + u * w, G, b - v * d), max(1, round(w / cell)), max(1, round(d / cell)), color, smooth=False)
+        return self.surf(lambda u, v: (-a + u * w, G, b - v * d), max(1, round(w / cell)), max(1, round(d / cell)), color, 15 if color in (LAWN,"#8aa06a") else 9 if color==PAVE else 0, smooth=False)
 
     def bake(self):
         """Umgebungsverdeckung je Ecke per Strahlen, dann Mesh erzeugen."""
         bm = self.bm; bm.normal_update()
-        if self.floor is False: pass
+        # Surface tags only for broad faces. Tiny metal trim and painted
+        # mullions must not receive the building-scale brick pattern.
+        if self.floor and not self.name.startswith(('auto','baum','kombi','boot')):
+            for f in bm.faces:
+                if f.material_index!=0 or f.calc_area()<5:continue
+                if abs(f.normal.z)<.06 and f.calc_center_median().z>1.3:
+                    f.material_index=11
+                elif f.normal.z>.98 and f.calc_center_median().z>3.1:
+                    f.material_index=13
         tree = BVHTree.FromBMesh(bm)
         rnd = random.Random(1); dirs = []
         for i in range(28):
@@ -342,6 +378,14 @@ def wind():
     m.box(1.5, 1.5, 4.2, 0, 25.4, .1, '#ece7dc', bev=.35).box(.25, .25, .25, 0, 26.9, -1.2, '#ff4a33', 2)
     m.box(1.1, 2.1, .2, 0, .6, .95, '#5b6670'); m.box(1.8, 1.7, 1.4, 4.4, G, -3, '#8f9ea1', bev=.08)
     for x, z in ((-5, 4.5), (-4.4, -5), (5.6, 4)): m.blob(.9, x, .6, z, m.r.choice(LEAF))
+    m.box(2.35,.085,6.42,0,G,4.35,'#9b9686',9)
+    for i in range(4):m.box(1.43,.12,.34,0,G+i*.096,2.38-i*.31,'#9c9b94')
+    for i in range(2):
+        m.cyl(.932-i*.196,.928-i*.196,.13,0,4.59+i*8.15,0,'#b7b7af',18)
+    for j in range(6):m.box(1.55,.055,.05,4.4,.82+j*.12,-2.283,'#536164')
+    for side in (-1,1):
+        m.tube([(side*.72,.55,2.65),(side*.72,1.36,2.65),(side*.72,1.52,1.38)],.042,'#606b71',6)
+        m.box(.12,.58,.21,side*.74,25.9,-1.23,'#4e616a')
     m.bake()
     r = Model('rotor', 1.5, .4); r.lathe([(.02, 0), (.5, .15), (.72, .6), (.72, 1.0)], 0, 0, '#ece7dc', 12)
     for v in r.bm.verts: v.co = Vector((v.co.x, -(0.9 - v.co.z), -v.co.y)) # Nabe nach vorn drehen
@@ -359,6 +403,14 @@ def base(m, W, col=PAVE):
     m.tree(-W / 2 + 1.8, 9.6, .95).tree(W / 2 - 1.8, 9.6, 1.05)
 
 def entry(m, x, z, w=5):
+    for side in (-1,1):
+        m.cyl(.113,.115,3.32,x+side*(w*.5+.35),G,z+1.97,'#54646c',9)
+        m.box(.08,2.45,.14,x+side*.867,G,z+.21,'#455764')
+        m.box(.041,.6,.11,x+side*.14,G+.83,z+.3,'#c7c3b0')
+    m.box(w+.59,.135,2.45,x,G,z+1.275,'#a5a49d',9)
+    m.box(1.68,2.44,.076,x,G,z+.2,'#304450',12)
+    m.box(.082,2.43,.12,x,G,z+.244,'#49575d')
+    for j in range(7):m.box(.058,.136,2.26,x+(j-3)*w/6,G+3.578,z+1.16,'#9ea2a1')
     m.box(w, 3, .3, x, G, z, '#7fa3ab', 3).box(w + 1.8, .28, 2.6, x, G + 3.3, z + 1.1, '#efe8da', bev=.06).box(w + 1.6, .06, .1, x, G + 3.24, z + 2.35, '#ffd9a0', 2)
 
 def twist(m, x, z, s, h, glass, turn, frame='#e8ecec'):
@@ -456,16 +508,22 @@ def wohnen(v, lvl, wide):
 
 # ═══ Natur, Laternen, Fahrzeuge ═══════════════════════════════════════════
 def natur():
-    m = Model('baum0', 2.2, .75) # Tanne
-    m.tube([(0, -.5, 0), (0, 1.6, 0)], .24, '#6f5340', 5, cap=False)
-    for y, r, h, c in ((.9, 2.0, 2.5, '#3f6f4d'), (2.2, 1.62, 2.3, '#4a7f58'), (3.5, 1.2, 2.0, '#558b62'), (4.7, .76, 1.8, '#649b6d')):
-        n = 9; o = m.r.random()
-        ring = [(sin((k / n) * TAU + o) * r * (1 if k % 2 else .78), y - (0 if k % 2 else -.22), cos((k / n) * TAU + o) * r * (1 if k % 2 else .78)) for k in range(n)]
-        for k in range(n): m.face([ring[k], ring[(k + 1) % n], (0, y + h, 0)], c); m.face([ring[(k + 1) % n], ring[k], (0, y + .5, 0)], '#2f5a40')
+    m = Model('baum0', 2.2, .75)
+    m.tube([(0,-.55,0),(0,6.45,0)],.21,'#544438',6,r1=.034,cap=False)
+    for i in range(10):
+        y=.95+.534*i; r=2.14-i*.185
+        ring=[]
+        for j in range(16):
+            a=.57*i+TAU*j/16
+            length=r*m.r.uniform(.78,1.04)*(1 if j%2 else .65)
+            ring.append((sin(a)*length,y+(.28 if j%2==0 else -.12)+m.r.uniform(-.17,.17),cos(a)*length))
+        for j,a in enumerate(ring):
+            b=ring[(j+1)%16]
+            m.face([a,b,(0,y+1.6-i*.07,0)],m.r.choice(['#355a43','#385d44','#446949','#3a6146']))
+            m.face([b,a,(0,y+.43,0)],'#263f33')
     m.bake()
-    m = Model('baum1', 2.4, .75) # Laubbaum
-    m.tube([(0, -.5, 0), (.05, 1.3, 0), (0, 2.4, 0)], .27, '#7a5a40', 5, r1=.16, cap=False)
-    for r, x, y, z, c in ((1.65, 0, 3.0, 0, '#6b9a4f'), (1.2, 1.0, 3.5, .5, '#79a857'), (1.15, -.8, 3.9, -.5, '#87b562')): m.blob(r, x, y, z, c, 1, .85, .1)
+    m = Model('baum1', 2.4, .76)
+    m.tree(0,0,1.15,0,'#52783e')
     m.bake()
     m = Model('laterne', 2, .4, False); m.lathe([(.2, -.6), (.17, .5), (.08, .9), (.06, 4.9)], 0, 0, '#3f4a50', 6)
     m.tube([(0, 4.85, 0), (0, 5.2, .35), (0, 5.25, 1.1)], .05, '#3f4a50', 4); m.box(.26, .1, .8, 0, 5.18, 1.25, '#3f4a50').box(.2, .06, .62, 0, 5.12, 1.25, '#ffe2ae', 2)
@@ -477,14 +535,30 @@ def fahrzeuge():
             for s in (-1, 1): m.tube([(s * (w / 2 - .24), r, z), (s * (w / 2 + .02), r, z)], r, '#24282a', 10); m.tube([(s * w / 2, r, z), (s * (w / 2 + .05), r, z)], r * .55, '#c3c8c9', 8)
     def lights(m, l, w, y):
         for s in (-1, 1): m.box(.42, .17, .08, s * w * .34, y, l / 2, '#fff3cf', 2).box(.4, .15, .08, s * w * .35, y, -l / 2, '#ff4a33', 2)
-    m = Model('auto0', 1.6, .55); wheels(m, (-1.3, 1.32), 1.75); lights(m, 4.24, 1.8, .72)
-    m.box(1.82, .62, 4.2, 0, .34, 0, '#ffffff', bev=.16); m.box(1.62, .58, 2.5, 0, .94, -.25, '#2b3a42', taper=.74, bev=.04).box(1.2, .06, 1.75, 0, 1.51, -.25, '#ffffff'); m.box(1.84, .12, 4.0, 0, .3, 0, '#33393c'); m.bake()
+    verkehr()
     m = Model('auto1', 2, .55); wheels(m, (-2.9, -1.8, 2.6), 2.3, .48); lights(m, 8.1, 2.3, .85)
     m.box(2.3, 2.1, 2.1, 0, .55, 2.95, '#ffffff', bev=.2).box(2.34, .75, 1.3, 0, 1.65, 3.2, '#2b3a42').box(2.05, .8, .1, 0, 1.6, 3.98, '#2b3a42').box(2.4, 2.7, 5.7, 0, .85, -1.15, '#ece6d9', bev=.08).box(2.2, .4, 7.4, 0, .45, 0, '#33393c')
-    m.box(2.46, .5, 5.5, 0, 1.4, -1.15, '#ffffff'); m.bake()
+    for side in (-1,1):
+        for i in range(16):m.box(.035,2.38,.05,side*1.21,1,-3.78+i*.345,'#c7c7bc')
+        m.box(.05,.074,5.63,side*1.22,1,-1.15,'#cb7349')
+        m.box(.13,.41,.19,side*1.24,2.04,3.8,'#252d30')
+    for i in range(4):m.box(1.41,.054,.072,0,.98+i*.14,4.01,'#354148')
+    for x in (-.98,-.31,.31,.98):
+        m.box(.047,2.47,.049,x,.963,-4.019,'#667579')
+        for y in (1.09,2.87):m.box(.14,.125,.095,x,y,-4.04,'#82888a')
+    m.box(2.36,.108,.073,0,.94,-4.052,'#ab554a')
+    m.box(2.26,.084,.085,0,3.45,-4.06,'#bf7550')
+    m.box(2.28,.13,1.8,0,2.64,2.89,'#d7dcde',bev=.045)
+    m.bake()
     m = Model('auto2', 2, .5); wheels(m, (-3.4, 3.2), 2.5, .48); lights(m, 10.56, 2.4, .8)
     m.box(2.52, 2.75, 10.5, 0, .4, 0, '#ffffff', bev=.18).box(2.58, 1.0, 9.5, 0, 1.55, 0, '#2f4048', 2).box(2.2, 1.3, .1, 0, 1.4, 5.24, '#2f4048').box(1.5, .3, .08, 0, 2.75, 5.26, '#ffc75a', 2).box(1.6, .35, 3, 0, 3.15, -1, '#d8d2c4', bev=.08)
-    for z in (-2.2, 2.2): m.box(.06, 2, 1.2, 1.29, .6, z, '#e8e2d4')
+    for side in (-1,1):
+        for j in range(8):m.box(.08,1.03,.095,side*1.295,1.54,-4.41+j*1.26,'#1d292f')
+        m.box(.08,.15,9.78,side*1.28,1.22,0,'#435f65')
+    for z in (-2.2, 2.2):
+        m.box(.08,2.12,1.25,1.3,.52,z,'#1b2c33')
+        m.box(.1,2.12,.065,1.31,.52,z,'#a5acae')
+    m.box(2.12,.31,.16,0,2.68,-5.22,'#202d31')
     m.bake()
     m = Model('auto3', 2, .5); lights(m, 21.2, 2.3, .8)
     for z in (-7.2, 0, 7.2): m.box(2.42, 2.65, 6.75, 0, .45, z, '#ffffff', bev=.2).box(2.48, 1.1, 5.9, 0, 1.45, z, '#2f4048', 2).box(2.0, .5, 3.6, 0, .02, z, '#33393c').box(1.4, .3, 4, 0, 3.1, z, '#d9d3c5', bev=.06)
@@ -492,6 +566,11 @@ def fahrzeuge():
     m.box(2.0, 1.2, .1, 0, 1.5, 10.6, '#2f4048').tube([(0, 3.3, 0), (0, 3.9, .8), (0, 4.6, 0)], .06, '#5b6670', 4).box(1.7, .08, .2, 0, 4.6, 0, '#5b6670'); m.bake()
     m = Model('auto4', 2, .55); wheels(m, (-2.5, 2.4), 2.4, .5); lights(m, 8.1, 2.3, .9)
     m.box(2.42, 2.2, 7.95, 0, .5, 0, '#d13a28', bev=.15).box(2.46, .8, 1.7, 0, 1.65, 2.7, '#2b3a42').box(2.46, .22, 7.6, 0, 1.2, 0, '#f4eee0').box(1.6, .3, .45, 0, 2.7, 3.1, '#6fb2ff', 2)
+    for side in (-1,1):
+        for j in range(3):
+            m.box(.055,1.42,1.65,side*1.217,1.09,-2.841+j*1.812,'#a5afae')
+            for k in range(7):m.box(.072,.029,1.645,side*1.229,1.18+k*.19,-2.841+j*1.812,'#798488')
+        m.box(.38,.16,.3,side*.894,2.744,3.29,'#4797e3',2)
     for s in (-.35, .35): m.box(.1, .14, 6.6, s, 3.0, -.5, '#d8d2c4')
     for i in range(8): m.box(.7, .08, .1, 0, 3.02, -3.4 + i * .8, '#d8d2c4')
     m.bake()
@@ -511,8 +590,9 @@ oper(); gaerten(); leuchtturm(); mondkraft(); sperrwerk(); wind()
 for lvl in (4, 5):
     for v in range(3):
         for wide in (0, 1): buero(v, lvl, wide); wohnen(v, lvl, wide)
+exec(compile((ROOT/'flutwerk_strasse.py').read_text('utf8'),'flutwerk_strasse.py','exec'))
 natur(); fahrzeuge()
-for teil in ('flutwerk_haeuser.py', 'flutwerk_dienste.py', 'flutwerk_leben.py'):
+for teil in ('flutwerk_haeuser.py', 'flutwerk_dienste.py', 'flutwerk_leben.py', 'flutwerk_skyline.py'):
     if (ROOT / teil).exists(): exec(compile((ROOT / teil).read_text('utf8'), teil, 'exec'))
 
 # ── Export: alle Modelle liegen im Ursprung, das Spiel findet sie über den Namen ──
@@ -534,7 +614,7 @@ for i, n in enumerate(['baum0', 'baum1', 'laterne', 'auto0', 'auto1', 'auto2', '
 for n, (x, y, z) in {'mensch0': (60, -62, 0), 'mensch1': (61.4, -62, 0), 'mensch2': (62.8, -62, 0), 'mensch3': (64.2, -62, 0), 'schirm': (64.2, -62, 0), 'moewe': (66.5, -62, 1.6), 'boot1': (73, -60, .4), 'boot0': (82, -58, .5), 'boot2': (93, -56, .8)}.items(): obj[n].location = (x, y, z)
 # übrige Häuser und Dienste in Reihen dahinter
 rest = [n for n, o in obj.items() if o.location.length == 0 and n not in ('rotor', 'mondkraft', 'baum0')]
-for zone, y0 in (('R', 240), ('C', 410), ('I', 620), ('O', 830)):
+for zone, y0 in (('R', 240), ('C', 492), ('I', 702), ('O', 912)):
     names = sorted(n for n in rest if len(n) in (4, 5) and n[0] == zone and n[1].isdigit()); per = 15
     for i, n in enumerate(names): obj[n].location = ((i % per - 7) * 36, y0 + i // per * 42, 0)
 dienst = [n for n in rest if not n[1].isdigit()]
@@ -548,6 +628,7 @@ cd = bpy.data.cameras.new('Kamera'); cd.clip_end = 2000; co = bpy.data.objects.n
 eng = [e.identifier for e in scene.render.bl_rna.properties['engine'].enum_items]; scene.render.engine = next((e for e in ('BLENDER_EEVEE', 'BLENDER_EEVEE_NEXT') if e in eng), eng[0])
 scene.render.resolution_x, scene.render.resolution_y = 1500, 820; scene.view_settings.view_transform = 'Standard'
 bpy.ops.wm.save_as_mainfile(filepath=str(ROOT / 'flutwerk_modelle.blend'))
+if os.environ.get('OHNE_RENDER'):sys.exit(0)
 for nm, loc, t, lens in (('modelle_leben', (74, -84, 7), (78, -58, 2.6), 26), ('modelle_leute', (62.5, -67.5, 2.2), (63.6, -62, 1.1), 30), ('modelle_wahrzeichen_1', (-95, -88, 48), (-86, 0, 16), 30), ('modelle_wahrzeichen_2', (88, -92, 46), (86, 0, 15), 30), ('modelle_tuerme', (-20, -110, 90), (0, 80, 50), 24), ('modelle_haeuser', (-30, 172, 62), (-30, 262, 0), 22), ('modelle_laeden', (-30, 345, 70), (-30, 430, 5), 22), ('modelle_fabriken', (-30, 545, 80), (-30, 650, 5), 22), ('modelle_bueros', (-30, 750, 90), (-30, 860, 15), 22), ('modelle_dienste', (0, -420, 190), (0, -225, 0), 24), ('modelle_kleines', (-4, -92, 11), (-4, -62, 2), 24)):
     co.location = loc; cd.lens = lens; aim(co, t); scene.render.filepath = str(ROOT / 'blender_renders' / f'{nm}.png'); bpy.ops.render.render(write_still=True)
 print(f"Fertig in {time.time() - START:.0f}s")

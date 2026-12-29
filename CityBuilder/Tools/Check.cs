@@ -31,6 +31,17 @@ var originalCount=town.People.Count;var snap=town.Snapshot();
 await SaveStore.Write(path,snap);
 var loaded=SaveStore.Load(path,catalog,out var backup);
 Check(!backup,"Primary failed");
+Check(SaveStore.Header(path,true).cash==town.Money,"Protected header");
+string altered=Path.Combine(checkDir,"damaged.fw");
+var blob=File.ReadAllBytes(path);
+blob[blob.Length/2]^=1;File.WriteAllBytes(altered,blob);
+try{SaveStore.Load(altered,catalog,out _,true);throw new Exception("Damaged save accepted");}
+catch(InvalidDataException){}
+if(File.Exists(".qa/baseline/v1.fw")){
+    try{SaveStore.Load(".qa/baseline/v1.fw",catalog,out _,true);throw new Exception("Legacy file accepted in protected slot");}
+    catch(InvalidDataException){}
+}
+Console.WriteLine("Protected slot integrity OK");
 Check(loaded.People.Count==town.People.Count && loaded.Cars.Count==town.Cars.Count,"Restore");
 for(int j=0;j<20;j++){town.Move(.1f);loaded.Move(.1f);}
 town.Hour();loaded.Hour();
@@ -80,6 +91,11 @@ var mid=entrance.At(60,out _,out var dirv);Road side=null;
 foreach(int sgn in new[]{1,-1}){var ep=mid+dirv.Left*(sgn*70);var pl=clean.Plan(mid,Point.Mix(mid,ep,.5f),ep,Street.Einbahn);if(pl.Error==null){side=pl;break;}}
 Check(side!=null,"side road plan");
 Check(clean.AddRoad(side),"side road");
+Check(!clean.Graph.Connected(side.Id),"dead-end one-way street cannot carry returning traffic");
+var returnPoint=entrance.At(16,out _,out _);
+var back=clean.Plan(side.B,Point.Mix(side.B,returnPoint,.5f),returnPoint,Street.Strasse);
+Check(clean.AddRoad(back),"return street: "+clean.Status);
+Check(clean.Graph.Connected(side.Id),"side road has a return route");
 clean.Zone(side.B,"R",false,46);
 for(int i=0;i<96&&!clean.Lots.Any(l=>l.StreetId==side.Id&&l.Built);i++)clean.Hour(false);
 var sideLots=clean.Lots.Where(l=>l.StreetId==side.Id&&l.Built).ToList();

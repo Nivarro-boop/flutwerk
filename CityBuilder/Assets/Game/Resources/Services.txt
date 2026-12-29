@@ -1,40 +1,46 @@
-bio|Biomasseheizwerk|energie|16500|265|40|32|14|880|0|0|360|-|0|14|12|0|0|0|Stetige Energie, verarbeitet Reststoffe
-waerme|Geothermiewerk|energie|68000|470|40|32|18|3200|0|0|0|-|0|0|6|0|0|0|Grundlast ohne Abgase
-turm|Wasserturm|wasser|4200|62|16|16|2|0|780|0|0|-|0|0|0|0|0|0|Lokale Trinkwasserversorgung
-filter|Pflanzenkläranlage|wasser|8700|123|48|32|7|0|0|1250|0|-|0|-4|0|0|0|0|Grüne Becken reinigen das Abwasser
-kita|Kindertagesstätte|dienste|3200|78|24|24|8|0|0|0|0|schule|390|0|0|0|0|0|Frühe Bildung direkt im Wohngebiet
-bibliothek|Stadtbibliothek|dienste|12200|184|32|24|12|0|0|0|0|schule|1080|0|0|0|0|0|Lesesaal und Lernplätze
-rettung|Rettungsstation|dienste|3600|108|24|16|8|0|0|0|0|klinik|510|0|0|0|0|0|Notversorgung im eigenen Quartier
-revier|Polizeipräsidium|dienste|23200|380|40|32|42|0|0|0|0|polizei|1650|0|0|0|0|0|Große Einsatzreichweite
-loeschzug|Berufsfeuerwehr|dienste|28500|435|40|32|38|0|0|0|0|feuer|1800|0|12|0|0|0|Große Wache mit Übungsturm
-sport|Sportplatz|parks|7800|96|48|32|5|0|0|0|0|park|650|0|6|0|0|0|Rasenfeld mit Tribünen
-bad|Freibad|parks|13800|176|40|32|12|0|0|0|0|park|900|0|0|0|0|0|Schwimmbecken und Liegewiese
-pavillon|Kirschgarten|parks|3700|34|24|24|1|0|0|0|0|park|460|-3|0|0|0|0|Stille Wege am Teepavillon
-wind|Windrad|energie|3200|45|16|16|0|320|0|0|0|-|0|0|8|0|0|0|Sauberer Strom für den Anfang
-solar|Solarfeld|energie|9500|90|48|32|2|900|0|0|0|-|0|0|0|0|0|0|Leiser Strom, braucht Platz
-gezeiten|Gezeitenturbine|energie|24000|210|32|24|6|2600|0|0|0|-|0|0|0|1|0|0|Nutzt Ebbe und Flut, nur am Ufer
-gas|Gaskraftwerk|energie|38000|780|48|40|30|6500|0|0|0|-|0|55|25|0|0|0|Viel Strom, schmutzige Luft
-brunnen|Brunnen|wasser|1800|30|16|16|0|0|360|0|0|-|0|0|0|0|0|0|Trinkwasser für ein Viertel
-wasserwerk|Wasserwerk|wasser|19000|230|32|32|10|0|4200|0|0|-|0|0|0|1|0|0|Viel Wasser, nur am Ufer
-sicker|Klärteich|wasser|2200|35|32|24|0|0|0|400|0|-|0|12|0|0|0|0|Kleine Abwasserlösung, riecht etwas
-klaerwerk|Klärwerk|wasser|22000|260|48|32|12|0|0|4400|0|-|0|8|0|0|0|0|Reinigt Abwasser im großen Stil
-pumpwerk|Pumpwerk|wasser|7500|120|16|16|2|0|0|0|0|-|0|0|0|0|0|190|Legt überflutete Umgebung trocken
-deponie|Deponie|wasser|5200|90|48|32|6|0|0|0|900|-|0|34|10|0|0|0|Lagert Müll, stinkt
-recycling|Wertstoffhof|wasser|18000|240|48|32|24|0|0|0|3800|-|0|6|12|0|0|0|Macht aus Müll wieder Ware
-wache|Feuerwache|dienste|6500|160|32|24|12|0|0|0|0|feuer|850|0|8|0|0|0|Löscht Brände in der Umgebung
-polizei|Polizeiposten|dienste|6000|150|24|24|12|0|0|0|0|polizei|850|0|0|0|0|0|Hält die Gegend sicher
-praxis|Ärztehaus|dienste|5500|140|24|24|10|0|0|0|0|klinik|750|0|0|0|0|0|Grundversorgung im Viertel
-klinik|Klinikum|dienste|34000|720|48|40|80|0|0|0|0|klinik|1900|0|0|0|0|0|Versorgt die halbe Stadt
-schule|Schule|dienste|7000|170|40|24|14|0|0|0|0|schule|800|0|0|0|0|0|Bildung ebnet den Weg ins Büro
-uni|Hochschule|dienste|42000|820|48|48|90|0|0|0|0|uni|2400|0|0|0|4|0|Macht aus Schülern Fachkräfte
-anleger|Fähranleger|dienste|4800|60|16|24|3|0|0|0|0|-|0|0|0|1|0|0|Haltepunkt für Fährlinien
-hafen|Frachthafen|dienste|46000|640|48|48|70|0|0|0|0|-|0|14|25|1|0|0|Verdoppelt den Erlös von Exporten
-platz|Kleiner Platz|parks|900|12|16|16|0|0|0|0|0|park|260|0|0|0|0|0|Bäume, Bänke, Brunnen
-spiel|Spielwiese|parks|2200|26|32|24|0|0|0|0|0|park|420|0|0|0|0|0|Beliebt bei Familien
-park|Stadtpark|parks|8200|80|48|48|3|0|0|0|0|park|780|0|0|0|0|0|Großes Grün mit Teich
-markt|Marktplatz|parks|6400|60|32|32|8|0|0|0|0|park|560|0|0|0|0|0|Belebt die Läden ringsum
-sperrwerk|Sturmflutwehr|gross|220000|900|48|32|40|0|0|0|0|-|0|0|0|1|0|0|Senkt jede Sturmflut um drei Viertel
-leuchtturm|Himmelsleuchte|gross|150000|400|32|32|12|0|0|0|0|park|900|0|0|1|4|0|Wahrzeichen der Küste, +4 Zufriedenheit
-oper|Muschelhaus|gross|260000|900|48|48|120|0|0|0|0|park|1100|0|0|0|5|0|Konzerte für die ganze Stadt, +5 Zufriedenheit
-gaerten|Hängende Gärten|gross|320000|800|48|48|60|0|0|0|0|park|1300|-90|0|0|6|0|Ein Wald in der Höhe, saugt Schmutz auf
-mondkraft|Mondkraftwerk|gross|480000|1200|48|48|90|16000|0|0|0|-|0|0|0|1|5|0|Speist die Stadt allein aus den Gezeiten
+bio|Biomasseheizwerk|energie|16500|265|40|32|14|880|0|0|360|-|0|14|12|0|0|0|Stetige Energie, verarbeitet Reststoffe|0
+waerme|Geothermiewerk|energie|68000|470|40|32|18|3200|0|0|0|-|0|0|6|0|0|0|Grundlast ohne Abgase|4
+turm|Wasserturm|wasser|4200|62|16|16|2|0|780|0|0|-|0|0|0|0|0|0|Lokale Trinkwasserversorgung|0
+filter|Pflanzenkläranlage|wasser|8700|123|48|32|7|0|0|1250|0|-|0|-4|0|0|0|0|Grüne Becken reinigen das Abwasser|1
+kita|Kindertagesstätte|dienste|3200|78|24|24|8|0|0|0|0|schule|390|0|0|0|0|0|Frühe Bildung direkt im Wohngebiet|0
+bibliothek|Stadtbibliothek|dienste|12200|184|32|24|12|0|0|0|0|schule|1080|0|0|0|0|0|Lesesaal und Lernplätze|2
+rettung|Rettungsstation|dienste|3600|108|24|16|8|0|0|0|0|klinik|510|0|0|0|0|0|Notversorgung im eigenen Quartier|0
+revier|Polizeipräsidium|dienste|23200|380|40|32|42|0|0|0|0|polizei|1650|0|0|0|0|0|Große Einsatzreichweite|3
+loeschzug|Berufsfeuerwehr|dienste|28500|435|40|32|38|0|0|0|0|feuer|1800|0|12|0|0|0|Große Wache mit Übungsturm|3
+sport|Sportplatz|parks|7800|96|48|32|5|0|0|0|0|park|650|0|6|0|0|0|Rasenfeld mit Tribünen|2
+bad|Freibad|parks|13800|176|40|32|12|0|0|0|0|park|900|0|0|0|0|0|Schwimmbecken und Liegewiese|2
+pavillon|Kirschgarten|parks|3700|34|24|24|1|0|0|0|0|park|460|-3|0|0|0|0|Stille Wege am Teepavillon|1
+wind|Windrad|energie|3200|45|16|16|0|320|0|0|0|-|0|0|8|0|0|0|Sauberer Strom für den Anfang|0
+solar|Solarfeld|energie|9500|90|48|32|2|900|0|0|0|-|0|0|0|0|0|0|Leiser Strom, braucht Platz|0
+gezeiten|Gezeitenturbine|energie|24000|210|32|24|6|2600|0|0|0|-|0|0|0|1|0|0|Nutzt Ebbe und Flut, nur am Ufer|2
+gas|Gaskraftwerk|energie|38000|780|48|40|30|6500|0|0|0|-|0|55|25|0|0|0|Viel Strom, schmutzige Luft|1
+brunnen|Brunnen|wasser|1800|30|16|16|0|0|360|0|0|-|0|0|0|0|0|0|Trinkwasser für ein Viertel|0
+wasserwerk|Wasserwerk|wasser|19000|230|32|32|10|0|4200|0|0|-|0|0|0|1|0|0|Viel Wasser, nur am Ufer|2
+sicker|Klärteich|wasser|2200|35|32|24|0|0|0|400|0|-|0|12|0|0|0|0|Kleine Abwasserlösung, riecht etwas|0
+klaerwerk|Klärwerk|wasser|22000|260|48|32|12|0|0|4400|0|-|0|8|0|0|0|0|Reinigt Abwasser im großen Stil|2
+pumpwerk|Pumpwerk|wasser|7500|120|16|16|2|0|0|0|0|-|0|0|0|0|0|190|Legt überflutete Umgebung trocken|0
+deponie|Deponie|wasser|5200|90|48|32|6|0|0|0|900|-|0|34|10|0|0|0|Lagert Müll, stinkt|0
+recycling|Wertstoffhof|wasser|18000|240|48|32|24|0|0|0|3800|-|0|6|12|0|0|0|Macht aus Müll wieder Ware|2
+wache|Feuerwache|dienste|6500|160|32|24|12|0|0|0|0|feuer|850|0|8|0|0|0|Löscht Brände in der Umgebung|0
+polizei|Polizeiposten|dienste|6000|150|24|24|12|0|0|0|0|polizei|850|0|0|0|0|0|Hält die Gegend sicher|0
+praxis|Ärztehaus|dienste|5500|140|24|24|10|0|0|0|0|klinik|750|0|0|0|0|0|Grundversorgung im Viertel|0
+klinik|Klinikum|dienste|34000|720|48|40|80|0|0|0|0|klinik|1900|0|0|0|0|0|Versorgt die halbe Stadt|3
+schule|Schule|dienste|7000|170|40|24|14|0|0|0|0|schule|800|0|0|0|0|0|Bildung ebnet den Weg ins Büro|0
+uni|Hochschule|dienste|42000|820|48|48|90|0|0|0|0|uni|2400|0|0|0|4|0|Macht aus Schülern Fachkräfte|4
+anleger|Fähranleger|dienste|4800|60|16|24|3|0|0|0|0|-|0|0|0|1|0|0|Haltepunkt für Fährlinien|2
+hafen|Frachthafen|dienste|46000|640|48|48|70|0|0|0|0|-|0|14|25|1|0|0|Verdoppelt den Erlös von Exporten|3
+platz|Kleiner Platz|parks|900|12|16|16|0|0|0|0|0|park|260|0|0|0|0|0|Bäume, Bänke, Brunnen|0
+spiel|Spielwiese|parks|2200|26|32|24|0|0|0|0|0|park|420|0|0|0|0|0|Beliebt bei Familien|0
+park|Stadtpark|parks|8200|80|48|48|3|0|0|0|0|park|780|0|0|0|0|0|Großes Grün mit Teich|0
+markt|Marktplatz|parks|6400|60|32|32|8|0|0|0|0|park|560|0|0|0|0|0|Belebt die Läden ringsum|1
+sperrwerk|Sturmflutwehr|gross|220000|900|48|32|40|0|0|0|0|-|0|0|0|1|0|0|Senkt jede Sturmflut um drei Viertel|4
+leuchtturm|Himmelsleuchte|gross|150000|400|32|32|12|0|0|0|0|park|900|0|0|1|4|0|Wahrzeichen der Küste, +4 Zufriedenheit|3
+oper|Muschelhaus|gross|260000|900|48|48|120|0|0|0|0|park|1100|0|0|0|5|0|Konzerte für die ganze Stadt, +5 Zufriedenheit|5
+gaerten|Hängende Gärten|gross|320000|800|48|48|60|0|0|0|0|park|1300|-90|0|0|6|0|Ein Wald in der Höhe, saugt Schmutz auf|6
+mondkraft|Mondkraftwerk|gross|480000|1200|48|48|90|16000|0|0|0|-|0|0|0|1|5|0|Speist die Stadt allein aus den Gezeiten|7
+heizkraft|Heizkraftwerk|energie|54000|690|56|48|52|8200|0|0|0|-|0|38|20|0|0|0|Liefert rund um die Uhr Strom. Abstand zu Wohngebieten halten|2
+bahnhof|Hochbahnhof|dienste|16600|230|48|24|28|0|0|0|0|-|0|0|12|0|0|0|Station für Regionalzüge auf Hochgleisen|2
+metro|U-Bahn-Station|dienste|12400|170|24|16|12|0|0|0|0|-|0|0|3|0|0|0|Einstieg ins unterirdische Schnellbahnnetz|3
+schutzraum|Schutzhalle|dienste|6800|95|32|24|8|0|0|0|0|-|0|0|0|0|0|0|450 Schutzplätze bei Bränden und Sturmfluten|1
+stadion|Hafenstadion|gross|175000|980|72|64|100|0|0|0|0|park|1250|0|24|0|3|0|Spieltag alle drei Tage, 1.200 Schutzplätze|3
+airport|Küstenflughafen|gross|325000|1850|144|72|155|0|0|0|0|-|0|19|52|0|2|0|Bis zu 1.800 zusätzliche Gäste pro Tag|4

@@ -15,13 +15,18 @@ namespace Flutwerk
         void InitSound(){
             AudioSource Make(string name,float smooth,float bass){
                 var source=gameObject.AddComponent<AudioSource>();source.loop=true;
+                // Eine halbe Sekunde mehr rechnen und in den Anfang überblenden: So läuft der Ton ohne Loch und ohne Knacken im Kreis.
+                const int blend=24000;
                 var clip=AudioClip.Create(name,48000*7,1,48000,false);var samples=new float[clip.samples];
                 var random=new System.Random((int)(smooth*10000));float a=0,b=0;
-                for(int i=0;i<samples.Length;i++){
+                for(int i=0;i<samples.Length+blend;i++){
                     float noise=(float)random.NextDouble()*2-1;
                     a+=smooth*(noise-a);b+=bass*(a-b);
-                    samples[i]=Clamp((a-b)*1.38f,-1,1)*Min(1,i/1024f,(samples.Length-1-i)/1024f);
+                    float tone=(a-b)*1.38f;int k=i-samples.Length;
+                    if(k<0)samples[i]=tone;
+                    else{float t=(k+.5f)/blend;samples[k]=samples[k]*Sqrt(t)+tone*Sqrt(1-t);}
                 }
+                for(int i=0;i<samples.Length;i++)samples[i]=Clamp(samples[i],-1,1);
                 clip.SetData(samples,0);source.volume=0;source.clip=clip;source.Play();return source;
             }
             windSound=Make("Deichwind",.027f,.003f);trafficSound=Make("Stadtrauschen",.012f,.001f);

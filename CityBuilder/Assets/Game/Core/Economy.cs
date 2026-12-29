@@ -23,7 +23,7 @@ namespace Flutwerk
         public float Temperature,Wind,Sea,Sun;
         public float[] Demand={86,48,70,23};
         public GridState Utilities=new GridState();
-        public Dictionary<int,GridState> Grids=new Dictionary<int,GridState>();
+        readonly Dictionary<int,GridState> powerByRoad=new Dictionary<int,GridState>(),waterByRoad=new Dictionary<int,GridState>();
         public double Income,Expenses,Balance,Loan;
         public int Jobs,Employed,Imports,Exports,Produced,Unemployed;
         public float Happiness=65;
@@ -35,7 +35,9 @@ namespace Flutwerk
         public float Output(Lot b,int k)
         {
             var d=b.Service;
-            if(d==null||!b.Built||b.Fire||b.WaterDepth>.2f||b.Damage>=85)return 0;
+            if(d==null||!b.Built||!b.Linked||b.Fire||b.WaterDepth>.2f||b.Damage>=85)return 0;
+            var road=Link(b.StreetId);
+            if(road==null||!(k==0?road.PowerLine:road.WaterLine))return 0;
             float f=d.Output[k]*(b.Level==2?1.65f:1)*Fund(d);
             if(k!=0)return b.Supply[0]?f:0;
             if(b.Key=="wind")return f*Wind;
@@ -49,24 +51,38 @@ namespace Flutwerk
         // dann erst die Pumpen und die übrigen Versorger auswerten. Kein Vorstundenrest.
         public void Refresh()
         {
-            Climate();Homes.Clear();Shops.Clear();Services.Clear();Industry.Clear();Grids.Clear();
+            Climate();Homes.Clear();Shops.Clear();Services.Clear();Industry.Clear();powerByRoad.Clear();waterByRoad.Clear();
             float density=1+Max(0,Milestone-3)*.15f;foreach(var b in Lots)b.DensityFactor=density;
             var powerComp=UtilityComponents(true);var waterComp=UtilityComponents(false);
             var powerGrids=new Dictionary<int,GridState>();var waterGrids=new Dictionary<int,GridState>();
             GridState GridFor(Dictionary<int,GridState> dict,int comp){if(!dict.TryGetValue(comp,out var g)){g=new GridState();dict.Add(comp,g);}return g;}
             Utilities=new GridState();
             foreach(var b in Lots){
-                b.Linked=Graph.Connected(b.StreetId);
+                b.Linked=Graph.Connected(b.StreetId,b.S);
                 if(!b.Built)continue;
                 if(b.Home)Homes.Add(b);else if(b.Service!=null)Services.Add(b);else if(b.Key=="C")Shops.Add(b);else if(b.Key=="I")Industry.Add(b);
             }
             if(Services.Exists(f=>f.Service.Drain>0))Flood.Invalidate();
             Flood.Update(this,Sea);
+            void WaterAccess(){
+                bool accessChanged=false;
+                foreach(var r in Roads){
+                    bool submerged=false;
+                    if(Sea>1.15f&&r.Type!=Street.Deich)
+                        for(int i=0;i<r.H.Length;i++)if(UnderWater(r.Points[i],r.H[i]+.16f)){submerged=true;break;}
+                    if(submerged!=r.Flooded){accessChanged=true;r.Flooded=submerged;}
+                }
+                if(accessChanged){
+                    Graph.RefreshAccess();
+                    foreach(var line in Lines)line.Routed=false;
+                    foreach(var b in Lots)b.Linked=Graph.Connected(b.StreetId,b.S);
+                }
+                foreach(var b in Lots)b.WaterDepth=UnderWater(b.P,b.Y)?Sea-b.Y:0;
+            }
+            WaterAccess();
             foreach(var b in Lots){
-                b.WaterDepth=UnderWater(b.P,b.Y)?Sea-b.Y:0;
                 if(!b.Built)continue;
                 var gp=GridFor(powerGrids,powerComp[b.StreetId]);var gw=GridFor(waterGrids,waterComp[b.StreetId]);
-                gp.Capacity[0]+=Output(b,0);
                 float users=b.Home?b.Residents:b.Staff;
                 gp.Need[0]+=(1+users*(b.Key=="I"?1.9f:.74f))*(Sun<.1f?1.15f:1)*(Temperature<2?1.2f:1);
                 gw.Need[1]+=.4f+users*.86f;
@@ -74,18 +90,26 @@ namespace Flutwerk
                 gw.Need[3]+=users*(b.Key=="I"?.86f:.45f)*(Active(Policy.Recycling)?.7f:1);
             }
             bool Supplied(Lot b,GridState g,int k)=>g.Enough(k)||Landscape.Hash(b.Id,k,Land.Seed)<g.Capacity[k]/Max(.001f,g.Need[k]);
-            bool pumping=false;
-            foreach(var b in Lots)if(b.Built){
-                b.Supply[0]=Supplied(b,GridFor(powerGrids,powerComp[b.StreetId]),0);
-                if(b.Service?.Drain>0&&Operational(b)){
-                    Flood.Drain(this,b,b.Service.Drain*(b.Level==2?1.4f:1)*Fund(b.Service));
-                    pumping=true;
-                }
+            void DistributePower(){
+                foreach(var grid in powerGrids.Values)grid.Capacity[0]=0;
+                foreach(var b in Services)powerGrids[powerComp[b.StreetId]].Capacity[0]+=Output(b,0);
+                foreach(var b in Lots)if(b.Built)b.Supply[0]=Supplied(b,powerGrids[powerComp[b.StreetId]],0);
             }
-            if(pumping)foreach(var b in Lots)b.WaterDepth=UnderWater(b.P,b.Y)?Sea-b.Y:0;
+            DistributePower();
+            // Ein trocken gepumpter Straßenzug öffnet sofort wieder. Dadurch
+            // können weitere Pumpen und Versorger ans Netz kommen.
+            if(Sea>.1f){
+                bool drained;
+                do{
+                    drained=false;
+                    foreach(var b in Services)if(b.Service.Drain>0&&Operational(b))
+                        drained|=Flood.Drain(this,b,b.Service.Drain*(b.Level==2?1.4f:1)*Fund(b.Service));
+                    if(drained){WaterAccess();DistributePower();}
+                }while(drained);
+            }
             foreach(var f in Services){
                 var g=GridFor(waterGrids,waterComp[f.StreetId]);
-                for(int k=1;k<4;k++)g.Capacity[k]+=Output(f,k);
+                if(f.Linked&&waterComp[f.StreetId]>0)for(int k=1;k<4;k++)g.Capacity[k]+=Output(f,k);
             }
             foreach(var b in Lots)if(b.Built){
                 var g=GridFor(waterGrids,waterComp[b.StreetId]);
@@ -96,14 +120,11 @@ namespace Flutwerk
                 if(powerGrids.TryGetValue(powerComp[outside.Id],out var mpg)){Utilities.Capacity[0]=mpg.Capacity[0];Utilities.Need[0]=mpg.Need[0];}
                 if(waterGrids.TryGetValue(waterComp[outside.Id],out var mwg))for(int k=1;k<4;k++){Utilities.Capacity[k]=mwg.Capacity[k];Utilities.Need[k]=mwg.Need[k];}
             }
-            foreach(var kv in powerGrids)Grids[kv.Key]=kv.Value;
             foreach(var r in Roads){
-                bool submerged=false;
-                if(Sea>1.15f&&r.Type!=Street.Deich)
-                    for(int i=0;i<r.H.Length;i++)if(UnderWater(r.Points[i],r.H[i]+.16f)){submerged=true;break;}
-                if(submerged!=r.Flooded){r.Flooded=submerged;foreach(var line in Lines)line.Routed=false;}
+                if(r.PowerLine && powerGrids.TryGetValue(powerComp[r.Id],out var power))powerByRoad[r.Id]=power;
+                if(r.WaterLine && waterGrids.TryGetValue(waterComp[r.Id],out var water))waterByRoad[r.Id]=water;
             }
-            RefreshLines();
+            RefreshLines();RefreshRefuges(false);CountZoneSpace();
         }
 
         // Versorgungs-Komponenten: Strom nur über Straßen mit Stromleitung, Wasser/Abwasser/Müll nur über Wasserleitungen.
@@ -124,14 +145,16 @@ namespace Flutwerk
             return comp;
         }
 
-        public enum GrowthBlock { None, Road, Flood, Power, Water, Demand, Funds }
+        public enum GrowthBlock { None, Road, Flood, Power, Water, Sewage, Demand, Funds, Track }
         public GrowthBlock Blocked(Lot b)
         {
+            if(OnTrack(b))return GrowthBlock.Track;
             if(!b.Linked)return GrowthBlock.Road;
             if(b.WaterDepth>.05f)return GrowthBlock.Flood;
-            if(Utilities.Capacity[0]<=Utilities.Need[0]+2)return GrowthBlock.Power;
-            if(Utilities.Capacity[1]<=Utilities.Need[1]+2)return GrowthBlock.Water;
-            if(Demand[Zones.IndexOf(b.Key)]<5)return GrowthBlock.Demand;
+            if(!powerByRoad.TryGetValue(b.StreetId,out var p)||p.Capacity[0]<=p.Need[0]+2)return GrowthBlock.Power;
+            if(!waterByRoad.TryGetValue(b.StreetId,out var w)||w.Capacity[1]<=w.Need[1]+2)return GrowthBlock.Water;
+            if(HasInterchange&&!Sandbox&&w.Capacity[2]<=w.Need[2]+2)return GrowthBlock.Sewage;
+            if(Demand[ZoneOf(b.Key)]<5)return GrowthBlock.Demand;
             if(Active(Policy.Stilts)&&!b.OnStilts&&!CanPay(250))return GrowthBlock.Funds;
             return GrowthBlock.None;
         }
@@ -158,7 +181,7 @@ namespace Flutwerk
             }
             if(b.Fire){
                 if(b.FireHours==0||b.FireHours%3==0){
-                    var station=Services.Where(q=>q.Service.Cover=="feuer"&&Operational(q)&&ServiceDistance(q,b)<q.Service.Range*Fund(q.Service)*(q.Level==2?1.4f:1))
+                    var station=Services.Where(q=>q.Service.Cover=="feuer"&&Operational(q)&&ServiceDistance(q,b)<ServiceRange(q.Service,q.Level))
                         .OrderBy(q=>ServiceDistance(q,b)).FirstOrDefault();
                     if(station!=null){
                         if(dispatch){if(!Cars.Exists(c=>c.Target==b.Id&&c.Kind==4))Send(station,b,4);}
@@ -171,7 +194,7 @@ namespace Flutwerk
             float park=Coverage(b,"park"),health=Coverage(b,"klinik"),safety=Coverage(b,"polizei"),school=Coverage(b,"schule");
             if(b.Home)education[b.Id]=(health,school,Coverage(b,"uni"));
             b.Value=Clamp(42+park*21+school*10+health*13+safety*6-b.Pollution*.75f-b.Noise*.27f-b.Damage*.4f+(b.District=="Altstadt"?15:0),0,100);
-            int tax=Tax[b.Service!=null?0:Zones.IndexOf(b.Key)];
+            int tax=Tax[b.Service!=null?0:ZoneOf(b.Key)];
             int lacking=0;foreach(bool supplied in b.Supply)if(!supplied)lacking++;
             b.Mood=MoodOf(b,bonus,tax,lacking,null);
             if(b.Service!=null)return;
@@ -202,7 +225,7 @@ namespace Flutwerk
         public List<Factor> MoodFactors(Lot b)
         {
             var list=new List<Factor>();int lacking=0;foreach(bool supplied in b.Supply)if(!supplied)lacking++;
-            MoodOf(b,Services.Where(Operational).Sum(f=>f.Service.Bonus),Tax[b.Service!=null?0:Zones.IndexOf(b.Key)],lacking,list);
+            MoodOf(b,Services.Where(Operational).Sum(f=>f.Service.Bonus),Tax[b.Service!=null?0:ZoneOf(b.Key)],lacking,list);
             list.Sort((x,y)=>Abs(y.Value).CompareTo(Abs(x.Value)));return list;
         }
 
@@ -232,15 +255,22 @@ namespace Flutwerk
             Jobs=employers.Sum(b=>b.Capacity);Employed=Unemployed=0;
             foreach(var b in Lots){b.Staff=0;b.Residents=0;}
             double mood=0;
+            // Bewohner in derselben Reihenfolge behalten, auch wenn durch eine
+            // Sturmflut viele zugleich wegziehen. Ihre Fahrten enden ebenfalls.
+            int write=People.Count;
+            HashSet<int> departed=null;
+            void Leave(Resident a)=>(departed??=new HashSet<int>()).Add(a.Id);
             for(int i=People.Count-1;i>=0;i--){
                 var a=People[i];var h=Plot(a.Home);
-                if(h==null||!h.Built||h.Residents>=h.Capacity||h.Mood<26&&RandomAt(a.Id,33)<.045f){People.RemoveAt(i);continue;}
+                if(h==null||!h.Built||h.Residents>=h.Capacity||h.Residents>=h.Evacuated&&h.Mood<26&&RandomAt(a.Id,33)<.045f){Leave(a);continue;}
                 if(Hours%2880==a.Id%2880)a.Age++;
-                if(a.Age>92&&RandomAt(a.Id,6)<.002f){People.RemoveAt(i);continue;}
+                if(a.Age>92&&RandomAt(a.Id,6)<.002f){Leave(a);continue;}
                 h.Residents++;var area=education[h.Id];
                 float strain=(h.Supply[1]?0:.45f)+(h.Supply[2]?0:.3f)+(h.Supply[3]?0:.2f); // Ohne Trinkwasser und Entsorgung werden Menschen krank.
-                a.Health=Clamp(a.Health+(.35f+area.clinic-h.Pollution*.024f-h.WaterDepth*.5f-strain),0,100);
-                if(a.Health<8&&RandomAt(a.Id,41)<.01f){People.RemoveAt(i);h.Residents--;continue;}
+                bool safe=h.Residents<=h.Evacuated;
+                a.Health=Clamp(a.Health+(safe?.4f:.35f+area.clinic-h.Pollution*.024f-h.WaterDepth*.5f-strain-(h.Fire?2:0)),0,100);
+                if(a.Health<8&&RandomAt(a.Id,41)<.01f){Leave(a);h.Residents--;continue;}
+                People[--write]=a;
                 if(Hours%24==9&&a.Education<2&&RandomAt(a.Id,7)<.12f*(a.Education==0?area.school:area.college))a.Education++;
                 a.Mood=Clamp(h.Mood-Max(0,60-a.Health)*.2f,0,100);
                 if(a.Age<18||a.Age>=67||!h.Linked){a.Work=0;a.Income=0;mood+=a.Mood;continue;}
@@ -263,17 +293,25 @@ namespace Flutwerk
                 else{Unemployed++;a.Mood=Max(0,a.Mood-8);}
                 mood+=a.Mood;
             }
+            if(write>0){
+                People.RemoveRange(0,write);
+                Cars.RemoveAll(c=>c.Owner!=0&&departed.Contains(c.Owner));
+            }
             Happiness=People.Count>0?(float)(mood/People.Count):65;
         }
         static bool Employs(Lot b)=>!b.Home&&b.Built&&b.Capacity>0&&b.Linked&&b.WaterDepth<=.15f&&!b.Fire&&b.Damage<85;
 
-        void Develop()
+        void CountZoneSpace()
         {
             vacantHomes=0;Array.Clear(zoneCapacity,0,4);
             foreach(var b in Lots)if(b.Built&&b.Service==null&&b.Linked){
-                zoneCapacity[Zones.IndexOf(b.Key)]+=b.Capacity;
+                zoneCapacity[ZoneOf(b.Key)]+=b.Capacity;
                 if(b.Home)vacantHomes+=Max(0,b.Capacity-b.Residents);
             }
+        }
+        void Develop()
+        {
+            CountZoneSpace();
             for(int z=0;z<4;z++)Demand[z]=DemandOf(z,null);
             foreach(var h in Homes)if(Operational(h)&&h.Mood>40&&h.Residents<h.Capacity&&h.Supply[1]&&RandomAt(h.Id,2)<.12f+Demand[0]*.006f){
                 int group=Next;
@@ -284,7 +322,7 @@ namespace Flutwerk
                 }
             }
             foreach(var b in Lots)if(!b.Built&&Blocked(b)==GrowthBlock.None){
-                b.Progress+=Demand[Zones.IndexOf(b.Key)]*.0022f*(.5f+RandomAt(b.Id,10));
+                b.Progress+=Demand[ZoneOf(b.Key)]*.0022f*(.5f+RandomAt(b.Id,10));
                 if(b.Progress<1)continue;
                 if(Active(Policy.Stilts)&&!b.OnStilts){Pay(250);b.Y+=1.6f;b.OnStilts=true;}
                 b.Progress=0;b.Level=1;Version++;
@@ -293,16 +331,17 @@ namespace Flutwerk
 
         public void Hour(bool dispatch=true)
         {
-            Hours++;if(Hours%24==0)RecordDay();
+            Depart(1);Hours++;if(Hours%24==0)RecordDay();
             Refresh();education.Clear();
             foreach(var r in Roads){r.Flow*=.76f;r.Condition=Clamp(r.Condition-(r.Flow+1)*.000028f+(Money>0?.00022f*Fund(Department.Transport):0),.35f,1);}
             foreach(var car in Cars)if(car.Kind!=6)car.Leg.Link.Flow+=.25f;
             int bonus=Services.Where(Operational).Sum(f=>f.Service.Bonus);
             foreach(var b in Lots)if(b.Built)Neighbourhood(b,bonus,dispatch);
+            RefreshRefuges(dispatch);
             Residents(Lots.Where(Employs).ToList());
             Develop();Refresh();
             Trade(dispatch);
-            if(dispatch)Dispatch();
+            if(dispatch){Dispatch();Sightseeing();}
             Budget();EvaluateProgress();
         }
 
