@@ -22,7 +22,7 @@ jobs:
           cp -R /tmp/fw/Flutwerk.app /Applications/
           open -n /Applications/Flutwerk.app --args -logFile "$PWD/start.log" -screen-fullscreen 0 -screen-width 1280 -screen-height 720
           for i in $(seq 1 60); do sleep 3; grep -q FLUTWERK_READY start.log 2>/dev/null && break; done
-          for i in 1 2 3 4 5 6; do
+          for i in $(seq 1 14); do
             open /Applications/Flutwerk.app; sleep 40; screencapture -x "bild$i.png"
             ps -axo pid,pcpu,cputime,rss,comm | grep "[F]lutwerk.app" | tee -a last.txt || true
           done
