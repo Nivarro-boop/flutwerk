@@ -267,7 +267,8 @@ namespace Flutwerk
             if(m.rightButton.wasReleasedThisFrame&&turned<6&&!cinematic){if(first.HasValue)ClearPlan();else if(tool!="Info")OpenTool("Info");}
             if(m.rightButton.isPressed&&orbiting){destYaw+=delta.x*.24f*sensitivity;destPitch=Clamp(destPitch-delta.y*.19f*sensitivity,9,88);}
             if(m.middleButton.isPressed&&!overUI)target-=yaw*new Vector3(delta.x,0,delta.y)*range*.0013f;
-            if(!overUI)destRange=Clamp(destRange*Exp(-m.scroll.ReadValue().y*.00135f),12,1450);
+            // Das Input System meldet 1 je Raste, nicht 120 wie Windows. Eine Raste ändert den Abstand um gut ein Fünftel.
+            if(!overUI)destRange=Clamp(destRange*Exp(-m.scroll.ReadValue().y*.25f*sensitivity),12,1450);
             target.x=Clamp(target.x,-1010,1010);target.z=Clamp(target.z,-1010,1010);
             target.y=Max(0,City.Land.Height(target.x,target.z));
             if(k.f10Key.wasPressedThisFrame)SetPhoto(!cinematic);

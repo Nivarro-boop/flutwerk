@@ -3,6 +3,7 @@
   "references": [
     "Flutwerk.Core",
     "Flutwerk.Runtime",
+    "Unity.InputSystem",
     "UnityEngine.TestRunner"
   ],
   "includePlatforms": [],

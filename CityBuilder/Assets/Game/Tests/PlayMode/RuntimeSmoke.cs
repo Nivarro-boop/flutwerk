@@ -3,6 +3,7 @@ using UnityEngine;
 using UnityEngine.TestTools;
 using System.Collections;
 using UnityEngine.UIElements;
+using UnityEngine.InputSystem;
 namespace Flutwerk.Tests {
     public class RuntimeSmoke {
         static void Press(Button button){
@@ -72,6 +73,23 @@ namespace Flutwerk.Tests {
             Assert.IsNotNull(root.Q("left").Q<Label>(className:"shortcut"));
             Assert.IsNotNull(Camera.main);
             yield return null;
+
+            // Eine Raste am Mausrad muss deutlich zoomen.
+            var hidden=System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance;
+            float Read(string name)=>(float)typeof(Player).GetField(name,hidden).GetValue(player);
+            InputSystem.settings.backgroundBehavior=InputSettings.BackgroundBehavior.IgnoreFocus;
+            InputSystem.settings.editorInputBehaviorInPlayMode=InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            if(Keyboard.current==null)InputSystem.AddDevice<Keyboard>();
+            var mouse=InputSystem.AddDevice<Mouse>();mouse.MakeCurrent();
+            InputSystem.QueueDeltaStateEvent(mouse.position,new Vector2(Screen.width*.6f,Screen.height*.5f));
+            yield return null;
+            yield return null;
+            float before=Read("destRange"),pace=Read("sensitivity");
+            InputSystem.QueueDeltaStateEvent(mouse.scroll,new Vector2(0,1));
+            yield return null;
+            yield return null;
+            Assert.AreEqual(Mathf.Exp(-.25f*pace),Read("destRange")/before,.01f);
+            InputSystem.RemoveDevice(mouse);
             LogAssert.NoUnexpectedReceived();
         }
     }
